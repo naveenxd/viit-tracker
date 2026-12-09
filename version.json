@@ -1,34 +1,40 @@
 {
-  "latest_version": "1.4.0",
-  "latest_build": 8,
-  "apk_build": 8,
-  "apk_url": "https://github.com/naveenxd/viit-tracker/releases/download/v1.4.0/viit-tracker-1.4.0.apk",
+  "latest_version": "1.4.1",
+  "latest_build": 9,
+  "apk_build": 9,
+  "apk_url": "https://github.com/naveenxd/viit-tracker/releases/download/v1.4.1/viit-tracker-1.4.1.apk",
   "apk_urls": {
-    "arm64-v8a": "https://github.com/naveenxd/viit-tracker/releases/download/v1.4.0/viit-tracker-1.4.0-arm64-v8a.apk",
-    "armeabi-v7a": "https://github.com/naveenxd/viit-tracker/releases/download/v1.4.0/viit-tracker-1.4.0-armeabi-v7a.apk",
-    "x86_64": "https://github.com/naveenxd/viit-tracker/releases/download/v1.4.0/viit-tracker-1.4.0-x86_64.apk"
+    "arm64-v8a": "https://github.com/naveenxd/viit-tracker/releases/download/v1.4.1/viit-tracker-1.4.1-arm64-v8a.apk",
+    "armeabi-v7a": "https://github.com/naveenxd/viit-tracker/releases/download/v1.4.1/viit-tracker-1.4.1-armeabi-v7a.apk",
+    "x86_64": "https://github.com/naveenxd/viit-tracker/releases/download/v1.4.1/viit-tracker-1.4.1-x86_64.apk"
   },
   "apk_builds": {
-    "arm64-v8a": 8,
-    "armeabi-v7a": 8,
-    "x86_64": 8
+    "arm64-v8a": 9,
+    "armeabi-v7a": 9,
+    "x86_64": 9
   },
   "sha256": {
-    "arm64-v8a": "915ca3050178cc69d154bb1e8ccda1b7aa0166b8d6b2104c2967a645bb4f7d01",
-    "armeabi-v7a": "6e384f6d3d7ba69af8395de6bf7447e53810fee7fb3aa1f1c58542de8abca3d2",
-    "x86_64": "042cddaf87229200fef444dce3b519e3b89d05a0224703d7658925e84f37fe1d",
-    "universal": "6bb573ad5ea6fdac9623b92a17139dccfcb479dc816e43e12cea02bb251f189e"
+    "arm64-v8a": "9e91ac317774e74e16e1d05dbc89afcd1d59ccbf74b9a257bd086484264635f6",
+    "armeabi-v7a": "8d2824e86c9a1a9128f993c436ca5fb2feb544eaf0cc3e056bfdd585bcfa6e1f",
+    "x86_64": "40c384b1265fb129d92c325f9e94a06eb1b452574199adb5a4e74df74f69a9d4",
+    "universal": "42b1f09b12e4d8034fdd57c8adf6d3cdf33177bca823bd686a4bc5ecd7fffea9"
   },
   "changelog": [
-    "Set your attendance target in Settings; app and widget now show the same SAFE / BORDER / DANGER status",
-    "Report, register, and profile open with saved data first, then refresh",
-    "Hardened sign-in: failed attempts are rate-limited and expired sessions are cleared",
-    "Credentials are stored encrypted only, and API traffic is locked to HTTPS",
-    "App data is excluded from backups and cleartext traffic is disabled",
-    "Widget refreshes no longer overlap, adapt to widget size, and startup work is lighter"
+    "Fixed the profile badges wrapping badly on narrower screens",
+    "Register day badges now count periods instead of subjects",
+    "Home widget shows today's periods again at smaller sizes"
   ],
   "force_update": false,
   "history": [
+    {
+      "version": "1.4.1",
+      "build": 9,
+      "changelog": [
+        "Fixed the profile badges wrapping badly on narrower screens",
+        "Register day badges now count periods instead of subjects",
+        "Home widget shows today's periods again at smaller sizes"
+      ]
+    },
     {
       "version": "1.4.0",
       "build": 8,
