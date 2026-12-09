@@ -37,11 +37,12 @@ class WidgetBehaviorTest {
 
     @Test
     fun shortAndNarrowWidgetsHideSecondaryDetails() {
-        assertFalse(WidgetLayoutSize(180, 100, 1f).showToday)
+        assertFalse(WidgetLayoutSize(180, 90, 1f).showToday)
+        assertTrue(WidgetLayoutSize(320, 110, 1f).showToday)
         assertFalse(WidgetLayoutSize(180, 100, 1f).showDetails)
         assertTrue(WidgetLayoutSize(320, 180, 1f).showToday)
         assertTrue(WidgetLayoutSize(320, 180, 1f).showDetails)
-        assertFalse(WidgetLayoutSize(250, 150, 1.5f).showToday)
+        assertFalse(WidgetLayoutSize(250, 140, 1.5f).showToday)
         assertEquals(24f, WidgetLayoutSize(180, 100, 1f).percentageSize, 0f)
         assertEquals(44f, WidgetLayoutSize(500, 400, 1f).percentageSize, 0f)
     }

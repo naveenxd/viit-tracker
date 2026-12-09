@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -256,11 +258,14 @@ fun ProfileScreen(
                 overflow = TextOverflow.Ellipsis
             )
 
-            // Badges Row
-            Row(
+            // Badges Row — wraps whole tags onto a new line instead of squeezing
+            // a long one (e.g. "Convenor (RTF)") into a broken multi-line box.
+            @OptIn(ExperimentalLayoutApi::class)
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                itemVerticalAlignment = Alignment.CenterVertically
             ) {
                 if (semester.isNotBlank() && semester != "—") {
                     StatusTag(text = semester, color = TrackerColors.PrimaryAccent)
@@ -1492,7 +1497,9 @@ private fun StatusTag(text: String, color: Color) {
             color = color,
             fontSize = 10.sp,
             fontWeight = FontWeight.Bold,
-            fontFamily = FontFamily.Monospace
+            fontFamily = FontFamily.Monospace,
+            maxLines = 1,
+            softWrap = false
         )
     }
 }

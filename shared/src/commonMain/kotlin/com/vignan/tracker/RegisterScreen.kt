@@ -303,8 +303,9 @@ private fun RegisterDayCard(
     entries: List<DayEntry>,
     modifier: Modifier = Modifier
 ) {
-    val present = entries.count { !it.status.uppercase().contains('A') }
-    val absent = entries.size - present
+    // Count periods (one letter each in the status string), not subjects.
+    val present = entries.sumOf { e -> e.status.count { it.uppercaseChar() == 'P' } }
+    val absent = entries.sumOf { e -> e.status.count { it.uppercaseChar() == 'A' } }
 
     Column(
         modifier = modifier
