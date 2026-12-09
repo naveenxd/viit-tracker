@@ -317,6 +317,7 @@ fun DashboardScreen(
                         onLogout()
                     },
                     onTargetChanged = onFetchClick,
+                    profileData = remember(liveResponse) { profileHeroData(liveResponse) },
                     modifier = Modifier.fillMaxSize()
                 )
             }

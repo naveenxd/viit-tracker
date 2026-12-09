@@ -78,9 +78,12 @@ fun SettingsScreen(
     onBack: () -> Unit,
     onLogout: () -> Unit,
     onTargetChanged: () -> Unit = {},
+    profileData: ProfileHeroData? = null,
     modifier: Modifier = Modifier
 ) {
     val scope = rememberCoroutineScope()
+    var showStyleSheet by remember { mutableStateOf(false) }
+    val heroData = profileData ?: SampleProfileHeroData
     var showSignOutConfirm by remember { mutableStateOf(false) }
     val use24Hour = AppSettings.use24HourClock
     val sundayClasses = AppSettings.sundayClassesEnabled
@@ -88,8 +91,9 @@ fun SettingsScreen(
     val registerPinned = AppSettings.registerTotalsPinned
     val version = remember { getPlatform().appVersion }
 
+    Box(modifier = modifier.fillMaxSize()) {
     Column(
-        modifier = modifier
+        modifier = Modifier
             .fillMaxSize()
             .background(TrackerColors.PureBlack)
             .verticalScroll(rememberScrollState())
@@ -151,6 +155,48 @@ fun SettingsScreen(
                         }
                     )
                 }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        // ---------------------------------------------------- profile style
+        SettingsSection(title = "PROFILE STYLE") {
+            ProfileStylePreview(
+                style = AppSettings.profileStyle,
+                data = heroData,
+                modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 12.dp)
+            )
+            SettingsDivider()
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .pressClickable(pressedScale = 0.99f) { showStyleSheet = true }
+                    .padding(horizontal = 16.dp, vertical = 15.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = AppSettings.profileStyle.label,
+                        color = TrackerColors.TextPrimary,
+                        fontSize = 14.sp,
+                        fontFamily = FontFamily.SansSerif
+                    )
+                    Text(
+                        text = "Swipe through every style",
+                        color = TrackerColors.TextMuted,
+                        fontSize = 11.sp,
+                        fontFamily = FontFamily.SansSerif
+                    )
+                }
+                Text(
+                    text = "Change",
+                    color = TrackerColors.TextSecondary,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    fontFamily = FontFamily.SansSerif
+                )
             }
         }
 
@@ -272,6 +318,15 @@ fun SettingsScreen(
         }
 
         Spacer(modifier = Modifier.height(32.dp))
+    }
+
+    ProfileStyleSheet(
+        visible = showStyleSheet,
+        data = heroData,
+        selected = AppSettings.profileStyle,
+        onSelect = { style -> scope.launch { AppSettings.setProfileStyle(style) } },
+        onDismiss = { showStyleSheet = false }
+    )
     }
 
     if (showSignOutConfirm) {

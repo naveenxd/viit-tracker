@@ -151,8 +151,12 @@ fun ProfileScreen(
             // with the key metrics set into their own inset strip, so the card reads
             // as the page's anchor instead of another flat panel.
             val attendanceAccent = attendanceStatusColor(hasData = held > 0, overallPercentage = pct)
+            val heroStyle = AppSettings.profileStyle
+            val heroData = remember(liveResponse) { profileHeroData(liveResponse) }
 
-            Column(
+            if (heroStyle != ProfileStyle.CLASSIC && heroData != null) {
+                ProfileHero(style = heroStyle, data = heroData)
+            } else Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(16.dp))
@@ -1387,7 +1391,7 @@ private fun phoneWithCountryCode(value: String?): String? {
     return if (raw.startsWith("+")) raw else "+91 $raw"
 }
 
-private fun formatRupees(value: String?): String? {
+internal fun formatRupees(value: String?): String? {
     val raw = value?.trim()?.takeIf { it.isNotBlank() } ?: return null
     if (raw.startsWith("₹")) return raw
 
@@ -1400,7 +1404,7 @@ private fun formatRupees(value: String?): String? {
     return "₹$grouped"
 }
 
-private fun meaningfulValue(value: String?): String? {
+internal fun meaningfulValue(value: String?): String? {
     val text = value?.trim()?.takeIf { it.isNotBlank() } ?: return null
     return when (text.lowercase()) {
         "na", "n/a", "-", "--", "0/0" -> null
@@ -1408,7 +1412,7 @@ private fun meaningfulValue(value: String?): String? {
     }
 }
 
-private fun distinctCsv(value: String?): String? {
+internal fun distinctCsv(value: String?): String? {
     val text = value?.trim()?.takeIf { it.isNotBlank() } ?: return null
     return text.split(",")
         .map { it.trim() }
@@ -1428,7 +1432,7 @@ private fun meaningfulNote(value: String?): String? {
     }
 }
 
-private fun isAmountDue(value: String?): Boolean =
+internal fun isAmountDue(value: String?): Boolean =
     value?.replace(",", "")?.toDoubleOrNull()?.let { it > 0.0 } ?: false
 
 private fun cleanStatus(value: String?, fallback: String): String {
@@ -1563,7 +1567,7 @@ private fun MetricDivider() {
 
 /** Minimal copy glyph (two offset rounded sheets); swaps to a check while copied. */
 @Composable
-private fun CopyIcon(copied: Boolean, tint: Color, modifier: Modifier = Modifier) {
+internal fun CopyIcon(copied: Boolean, tint: Color, modifier: Modifier = Modifier) {
     Canvas(modifier = modifier.size(15.dp)) {
         if (copied) {
             val path = Path().apply {

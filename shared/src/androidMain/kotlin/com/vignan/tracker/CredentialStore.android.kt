@@ -298,6 +298,19 @@ class AndroidCredentialStore(private val contextProvider: () -> Context?) : Cred
         return if (prefs.contains("motion_enabled")) prefs.getBoolean("motion_enabled", true) else null
     }
 
+    // Not a secret, so it lives only in the unencrypted UI prefs: readable
+    // before the first frame, and it never waits on the keystore.
+    override suspend fun getProfileStyle(): String? = withContext(Dispatchers.IO) { peekProfileStyle() }
+
+    override suspend fun saveProfileStyle(id: String): Unit = withContext(Dispatchers.IO) {
+        contextProvider()?.getSharedPreferences(UI_PREFS, Context.MODE_PRIVATE)
+            ?.edit()?.putString("profile_style", id)?.apply()
+    }
+
+    override fun peekProfileStyle(): String? =
+        contextProvider()?.getSharedPreferences(UI_PREFS, Context.MODE_PRIVATE)
+            ?.getString("profile_style", null)
+
     override suspend fun getSundayClassesEnabled(): Boolean? = withContext(Dispatchers.IO) {
         synchronized(this@AndroidCredentialStore) {
             val prefs = getPrefs() ?: return@synchronized null

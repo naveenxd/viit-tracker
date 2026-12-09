@@ -63,6 +63,13 @@ interface CredentialStore {
     suspend fun getSundayClassesEnabled(): Boolean?
     suspend fun saveSundayClassesEnabled(enabled: Boolean)
 
+    /** Display preference: which profile hero style is active. Null when never chosen. */
+    suspend fun getProfileStyle(): String?
+    suspend fun saveProfileStyle(id: String)
+
+    /** Non-suspending peek at [getProfileStyle]; same contract as [peekThemeMode]. */
+    fun peekProfileStyle(): String?
+
     /**
      * Non-suspending peek at the theme, from a plain unencrypted mirror of the
      * value above. The theme has to be correct on the very first frame, and

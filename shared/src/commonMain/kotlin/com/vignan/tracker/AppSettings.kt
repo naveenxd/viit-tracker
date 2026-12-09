@@ -28,6 +28,10 @@ object AppSettings {
     var amoledDark by mutableStateOf(false)
         private set
 
+    /** Which hero the profile page opens with. Defaults to the original card. */
+    var profileStyle by mutableStateOf(ProfileStyle.CLASSIC)
+        private set
+
     /**
      * Attendance target the user is trying to stay above. Read by the status
      * helper, projection math and the widget; persisted so a cold start keeps
@@ -92,6 +96,7 @@ object AppSettings {
         registerTotalsPinned = store.getRegisterTotalsPinned() ?: false
         store.getMotionEnabled()?.let { motionEnabled = it }
         store.getSundayClassesEnabled()?.let { sundayClassesEnabled = it }
+        store.getProfileStyle()?.let { profileStyle = ProfileStyle.fromId(it) }
         store.getTargetPct()?.let { targetPct = normalizeTargetPct(it) }
         // Only overwrite when something was actually saved: primeThemeMode may
         // already have restored the values, and the async read must not undo
@@ -120,6 +125,11 @@ object AppSettings {
     ) {
         registerTotalsPinned = enabled
         store.saveRegisterTotalsPinned(enabled)
+    }
+
+    suspend fun setProfileStyle(style: ProfileStyle, store: CredentialStore = getCredentialStore()) {
+        profileStyle = style
+        store.saveProfileStyle(style.id)
     }
 
     suspend fun setMotionEnabled(enabled: Boolean, store: CredentialStore = getCredentialStore()) {
@@ -156,6 +166,7 @@ object AppSettings {
         // Same reason as the theme: the first composition already decides
         // whether the app's entrance animations run, so read the mirror now.
         store.peekMotionEnabled()?.let { motionEnabled = it }
+        store.peekProfileStyle()?.let { profileStyle = ProfileStyle.fromId(it) }
     }
 
     /**
