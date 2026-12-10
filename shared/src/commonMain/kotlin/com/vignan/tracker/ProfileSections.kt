@@ -66,6 +66,46 @@ internal data class ProfileBlock(val title: String, val fields: List<ProfileFiel
 internal fun field(label: String, value: String?, wide: Boolean = false, good: Boolean? = null) =
     value?.takeIf { it.isNotBlank() }?.let { ProfileField(label, it, wide = wide, good = good) }
 
+/** CGPA summary, then each semester's grades and attendance, newest first. */
+internal fun marksBlocks(marks: MarksInfo?): List<ProfileBlock> {
+    if (marks == null) return emptyList()
+    val summary = ProfileBlock(
+        "OVERALL",
+        listOfNotNull(
+            field("CGPA", marks.cgpa, good = true),
+            field("Percentage", marks.percentage.takeIf { it.isNotBlank() }?.let { "$it%" }),
+            field("Credits", marks.credits)
+        )
+    )
+    val grades = marks.semesters.asReversed().map { sem ->
+        ProfileBlock(
+            sem.semester.uppercase(),
+            listOfNotNull(field("SGPA", sem.sgpa, good = true), field("Credits", sem.credits)) +
+                sem.subjects.mapNotNull { field("${it.name} · ${it.credits} cr", it.grade) }
+        )
+    }
+    val attendance = marks.attendance.asReversed().map { sem ->
+        ProfileBlock(
+            "${sem.semester.uppercase()} ATTENDANCE",
+            listOf(ProfileField("Total", attendanceLine(sem.percentage, sem.attended, sem.held))) +
+                sem.subjects.map { ProfileField(it.name, attendanceLine(it.percentage, it.attended, it.held)) }
+        )
+    }
+    return listOf(summary) + grades + attendance
+}
+
+private fun attendanceLine(percentage: Double, attended: Int, held: Int) =
+    "${formatPercentage(percentage)} · $attended/$held"
+
+/** One section per mentor, entries in the portal's order. */
+internal fun counselingBlocks(log: List<CounselingEntry>): List<ProfileBlock> =
+    log.groupBy { it.staff }.map { (staff, entries) ->
+        ProfileBlock(
+            "COUNSELING · ${staff.uppercase()}",
+            entries.map { ProfileField(it.date, "${it.query.trim()}\n— ${it.response.trim()}", wide = true) }
+        )
+    }
+
 /** Pairs neighbouring short fields; long ones stand alone. */
 internal fun gridRows(fields: List<ProfileField>): List<List<ProfileField>> {
     val rows = mutableListOf<MutableList<ProfileField>>()

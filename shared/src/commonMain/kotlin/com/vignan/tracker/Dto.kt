@@ -144,6 +144,51 @@ data class ProfileStatus(
 )
 
 @Serializable
+data class SubjectMark(val name: String = "", val grade: String = "", val credits: String = "")
+
+@Serializable
+data class SemesterMarks(
+    val semester: String = "",
+    val sgpa: String = "",
+    val credits: String = "",
+    val subjects: List<SubjectMark> = emptyList()
+)
+
+@Serializable
+data class PastSubjectAttendance(
+    val name: String = "",
+    val held: Int = 0,
+    val attended: Int = 0,
+    val percentage: Double = 0.0
+)
+
+@Serializable
+data class SemesterAttendance(
+    val semester: String = "",
+    val held: Int = 0,
+    val attended: Int = 0,
+    val percentage: Double = 0.0,
+    val subjects: List<PastSubjectAttendance> = emptyList()
+)
+
+@Serializable
+data class MarksInfo(
+    val cgpa: String = "",
+    val credits: String = "",
+    val percentage: String = "",
+    val semesters: List<SemesterMarks> = emptyList(),
+    val attendance: List<SemesterAttendance> = emptyList()
+)
+
+@Serializable
+data class CounselingEntry(
+    val staff: String = "",
+    val date: String = "",
+    val query: String = "",
+    val response: String = ""
+)
+
+@Serializable
 data class ProfileInfo(
     val name: String,
     val rollNo: String,
@@ -156,7 +201,9 @@ data class ProfileInfo(
     val parents: ParentDetails? = null,
     val performance: AcademicPerformance? = null,
     val fees: FeeDetails? = null,
-    val status: ProfileStatus? = null
+    val status: ProfileStatus? = null,
+    val marks: MarksInfo? = null,
+    val counselingLog: List<CounselingEntry> = emptyList()
 )
 
 @Serializable

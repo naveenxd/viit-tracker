@@ -68,6 +68,7 @@ import kotlinx.coroutines.delay
 
 enum class ProfileSection(val label: String) {
     ACADEMIC_BIO("ABOUT"),
+    MARKS("MARKS"),
     FEES_RECORD("RECORDS")
 }
 
@@ -417,10 +418,25 @@ fun ProfileScreen(
                         )
                     }
 
+                    ProfileSection.MARKS -> {
+                        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                            val blocks = marksBlocks(profile?.marks)
+                            if (blocks.isEmpty()) {
+                                ProfileCard(title = "MARKS") {
+                                    Text(
+                                        if (isRefreshing) "Syncing…" else "No marks found. Sync from ERP in Records.",
+                                        color = TrackerColors.TextMuted, fontSize = 12.sp
+                                    )
+                                }
+                            } else ProfileBlocks(blocks)
+                        }
+                    }
+
                     ProfileSection.FEES_RECORD -> {
                         FeesAndConductSection(
                             fees = fees,
                             status = status,
+                            counselingLog = profile?.counselingLog.orEmpty(),
                             scrapedAt = liveResponse?.scrapedAt,
                             isRefreshing = isRefreshing,
                             onRefresh = onRefresh,
@@ -755,6 +771,7 @@ internal fun EyeIcon(revealed: Boolean, tint: Color, modifier: Modifier = Modifi
 private fun FeesAndConductSection(
     fees: FeeDetails?,
     status: ProfileStatus?,
+    counselingLog: List<CounselingEntry>,
     scrapedAt: String?,
     isRefreshing: Boolean,
     onRefresh: () -> Unit,
@@ -779,14 +796,14 @@ private fun FeesAndConductSection(
         val counseling = cleanStatus(status?.counseling, "No counseling")
 
         ProfileBlocks(
-            listOf(
+            listOfNotNull(
                 ProfileBlock(
                     "COLLEGE FEE BREAKDOWN",
                     ledger.ifEmpty { listOf(ProfileField("Breakdown", "No fee items found on portal", wide = true)) }
                 ),
                 ProfileBlock(
                     "INSTITUTIONAL RECORD & CONDUCT",
-                    listOf(
+                    listOfNotNull(
                         ProfileField(
                             "Academic Standing", backlogs,
                             good = backlogs.contains("no backlogs", ignoreCase = true)
@@ -796,10 +813,12 @@ private fun FeesAndConductSection(
                             good = disciplinary.contains("no complaints", ignoreCase = true)
                         ),
                         ProfileField("Campus Outing Approvals", cleanStatus(status?.outings, "No outings")),
+                        // The log below replaces this one-line summary when there is one.
                         ProfileField("Faculty Counseling", counseling, wide = counseling.length > 24)
-                    )
+                            .takeIf { counselingLog.isEmpty() }
+                    ).filterNotNull()
                 )
-            )
+            ) + counselingBlocks(counselingLog)
         )
 
         // --- 4. Account Actions ---

@@ -17,4 +17,10 @@ class ProfileSectionsTest {
         assertEquals("•••• •••• 9012", maskedAadhaar("123456789012", revealed = false))
         assertEquals("1234 5678 9012", maskedAadhaar("123456789012", revealed = true))
     }
+
+    @Test
+    fun marksListNewestSemesterFirst() {
+        val marks = MarksInfo(semesters = listOf(SemesterMarks("I Semester"), SemesterMarks("II Semester")))
+        assertEquals(listOf("OVERALL", "II SEMESTER", "I SEMESTER"), marksBlocks(marks).map { it.title })
+    }
 }
