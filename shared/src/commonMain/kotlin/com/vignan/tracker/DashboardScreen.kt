@@ -1,5 +1,9 @@
 package com.vignan.tracker
 
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -51,6 +55,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -76,6 +81,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 
 enum class MainNavTab(val label: String) {
     HOME("HOME"),
@@ -99,6 +105,9 @@ fun DashboardScreen(
     // Settings is an in-place full-screen surface, not a nav destination: the
     // app has no navigation stack, and every tab's header gear just flips this.
     var showSettings by remember { mutableStateOf(false) }
+    // Opened by long-pressing the profile hero; hosted here so it covers the nav bar.
+    var showStylePicker by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
     // Which calendar sheet the projection's mark buttons opened, if any.
     var markSheet by remember { mutableStateOf<MarkKind?>(null) }
 
@@ -140,7 +149,7 @@ fun DashboardScreen(
                     // tab.
                     RegisterScreen(
                         onOpenSettings = { showSettings = true },
-                        modifier = Modifier.fillMaxSize()
+                        modifier = Modifier.fillMaxSize().statusBarsPadding()
                     )
                 } else if (tab == MainNavTab.PROFILE) {
                     // Profile owns its own scroll so its section selector can
@@ -151,12 +160,16 @@ fun DashboardScreen(
                         onRefresh = onFetchClick,
                         onLogout = onLogout,
                         onOpenSettings = { showSettings = true },
+                        onPickStyle = { showStylePicker = true },
                         modifier = Modifier.fillMaxSize()
                     )
                 } else {
                     LazyColumn(
-                        modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 86.dp),
+                        modifier = Modifier.fillMaxSize().statusBarsPadding(),
+                        contentPadding = PaddingValues(
+                            start = 16.dp, end = 16.dp, top = 14.dp,
+                            bottom = 86.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+                        ),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         when (tab) {
@@ -287,6 +300,14 @@ fun DashboardScreen(
             selectedTab = selectedNavTab,
             onTabSelected = { selectedNavTab = it },
             modifier = Modifier.align(Alignment.BottomCenter)
+        )
+
+        ProfileStyleSheet(
+            visible = showStylePicker,
+            data = remember(liveResponse) { profileHeroData(liveResponse) } ?: SampleProfileHeroData,
+            selected = AppSettings.profileStyle,
+            onSelect = { style -> scope.launch { AppSettings.setProfileStyle(style) } },
+            onDismiss = { showStylePicker = false }
         )
 
         // Settings is a full-screen surface pushed over the current tab, not a

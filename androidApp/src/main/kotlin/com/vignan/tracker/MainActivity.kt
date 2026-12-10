@@ -41,6 +41,8 @@ class MainActivity : ComponentActivity() {
 
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        // Otherwise 3-button navigation gets a tinted scrim behind the bar.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) window.isNavigationBarContrastEnforced = false
 
         requestToastPermissionIfNeeded()
 

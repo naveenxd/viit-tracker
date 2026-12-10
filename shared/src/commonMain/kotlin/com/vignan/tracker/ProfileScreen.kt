@@ -1,5 +1,9 @@
 package com.vignan.tracker
 
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -25,12 +29,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -72,6 +79,7 @@ fun ProfileScreen(
     onRefresh: () -> Unit = {},
     onLogout: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
+    onPickStyle: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     @Suppress("DEPRECATION")
@@ -126,9 +134,23 @@ fun ProfileScreen(
         }
     }
 
+    val pageStyle = AppSettings.profileStyle
+    val listState = rememberLazyListState()
+    // The tabs need an opaque band only while pinned; otherwise the backdrop shows through.
+    val tabsStuck by remember {
+        derivedStateOf {
+            listState.layoutInfo.visibleItemsInfo.firstOrNull { it.key == "tabs" }?.let { it.offset <= 0 } == true
+        }
+    }
+
+    CompositionLocalProvider(LocalProfileStyle provides pageStyle) {
     LazyColumn(
-        modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 86.dp),
+        state = listState,
+        // Backdrop first, so it reaches under the status bar.
+        modifier = modifier.fillMaxSize().profileBackdrop(pageStyle).statusBarsPadding(),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 14.dp,
+            bottom = 86.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+        ),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
@@ -151,9 +173,10 @@ fun ProfileScreen(
             // with the key metrics set into their own inset strip, so the card reads
             // as the page's anchor instead of another flat panel.
             val attendanceAccent = attendanceStatusColor(hasData = held > 0, overallPercentage = pct)
-            val heroStyle = AppSettings.profileStyle
+            val heroStyle = pageStyle
             val heroData = remember(liveResponse) { profileHeroData(liveResponse) }
 
+            Box(Modifier.onHeroLongPress(onPickStyle)) {
             if (heroStyle != ProfileStyle.CLASSIC && heroData != null) {
                 ProfileHero(style = heroStyle, data = heroData)
             } else Column(
@@ -357,52 +380,17 @@ fun ProfileScreen(
                 }
             }
         }
+            }
         }
 
-        stickyHeader {
+        stickyHeader(key = "tabs") {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(TrackerColors.PureBlack)
+                    .background(if (tabsStuck) TrackerColors.PureBlack else Color.Transparent)
                     .padding(vertical = 2.dp)
             ) {
-                // ================= SECTION SELECTOR TABS =================
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(TrackerColors.SurfaceDark)
-                        .border(1.dp, TrackerColors.HairlineBorder, RoundedCornerShape(8.dp))
-                        .padding(3.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    ProfileSection.entries.forEach { section ->
-                        val isSelected = section == activeSection
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(6.dp))
-                                .background(if (isSelected) TrackerColors.SurfaceElevated else Color.Transparent)
-                                .border(
-                                    1.dp,
-                                    if (isSelected) TrackerColors.HairlineBorderLight else Color.Transparent,
-                                    RoundedCornerShape(6.dp)
-                                )
-                                .pressClickable { activeSection = section }
-                                .padding(vertical = 10.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = section.label,
-                                color = if (isSelected) TrackerColors.PrimaryWhite else TrackerColors.TextMuted,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                fontFamily = FontFamily.SansSerif,
-                                letterSpacing = 0.5.sp
-                            )
-                        }
-                    }
-                }
+                ProfileTabs(active = activeSection, onSelect = { activeSection = it })
             }
         }
 
@@ -442,6 +430,7 @@ fun ProfileScreen(
                 }
             }
         }
+    }
     }
 }
 
@@ -486,103 +475,113 @@ private fun AcademicAndBioSection(
         ?.trim()
         ?.takeIf { it.isNotBlank() }
 
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    val blocks = listOfNotNull(
         // The ERP exposes CGPA, credits and achievements separately from the
-        // attendance aggregate. They were previously fetched but never shown.
+        // attendance aggregate.
         if (hasPerformance) {
-            SectionCard(title = "ACADEMIC PERFORMANCE") {
-                RowField("CGPA", cgpa)
-                RowField("Credits Earned", credits)
-                RowField("Backlogs", cleanStatus(performance?.backlogs, ""))
-                BlockField("Achievements", achievements)
-                BlockField("Paper Presentations", paperPresentations)
-            }
-        }
-
-        // Admission number, roll number, programme and semester already live in
-        // the identity card. Repeating them here made the tab read like an ERP
-        // dump and pushed the useful fields below the fold.
-        if (hasEnrollment) {
-            SectionCard(title = "ENROLLMENT DETAILS") {
-                RowField("Seat Category", personal?.seatType)
-                RowField("Caste / Reservation", distinctCsv(personal?.categoryCaste))
-                RowField(
-                    "Entrance Exam & Rank",
-                    listOfNotNull(
-                        personal?.entranceType,
-                        personal?.rank?.let { "#$it" }
-                    ).joinToString("  ·  ").ifBlank { null },
-                    maxLines = 2
+            ProfileBlock(
+                "ACADEMIC PERFORMANCE",
+                listOfNotNull(
+                    field("CGPA", cgpa),
+                    field("Credits Earned", credits),
+                    field("Backlogs", cleanStatus(performance?.backlogs, "")),
+                    field("Achievements", achievements, wide = true),
+                    field("Paper Presentations", paperPresentations, wide = true)
                 )
-                RowField("Date of Admission", personal?.joiningDate)
-                RowField("Scholarship Availed", personal?.scholarship)
-                RowField("Last Studied", personal?.lastStudied)
-            }
-        }
+            )
+        } else null,
+        // Admission number, roll number, programme and semester already live in
+        // the identity card, so they are not repeated here.
+        ProfileBlock(
+            "ENROLLMENT DETAILS",
+            listOfNotNull(
+                field("Seat Category", personal?.seatType),
+                field("Caste / Reservation", distinctCsv(personal?.categoryCaste)),
+                field(
+                    "Entrance Exam & Rank",
+                    listOfNotNull(personal?.entranceType, personal?.rank?.let { "#$it" }).joinToString("  ·  ")
+                ),
+                field("Date of Admission", personal?.joiningDate),
+                field("Scholarship Availed", personal?.scholarship),
+                field("Last Studied", personal?.lastStudied)
+            )
+        ),
+        ProfileBlock(
+            "PERSONAL DETAILS",
+            listOfNotNull(
+                field("Full Name", personal?.name),
+                field("Gender", personal?.gender),
+                field("Date of Birth", personal?.dob),
+                field("Nationality", personal?.nationality),
+                field("Religion", personal?.religion),
+                field("Primary Mobile", phoneWithCountryCode(personal?.mobileNo)),
+                field("Secondary Phone", phoneWithCountryCode(personal?.phoneNo)),
+                field("Email Address", personal?.email),
+                field("Aadhaar Number", personal?.aadharNo)?.copy(secret = true)
+            )
+        ),
+        ProfileBlock(
+            "FAMILY & PARENT DETAILS",
+            listOfNotNull(
+                field("Father's Name", parents?.fatherName),
+                field("Father's Occupation", parents?.fatherOccupation),
+                field("Father's Mobile", phoneWithCountryCode(parents?.fatherMobile)),
+                field("Mother's Name", parents?.motherName),
+                field("Mother's Occupation", parents?.motherOccupation),
+                field("Mother's Mobile", phoneWithCountryCode(parents?.motherMobile)),
+                field("Annual Family Income", formatRupees(parents?.annualIncome))
+            )
+        ),
+        ProfileBlock(
+            "ADDRESS",
+            listOfNotNull(
+                field(
+                    if (permanent == correspondence) "Correspondence & permanent" else "Correspondence",
+                    correspondence, wide = true
+                ),
+                field("Permanent", permanent.takeIf { it != correspondence }, wide = true)
+            )
+        )
+    )
 
-        SectionCard(title = "PERSONAL DETAILS") {
-            RowField("Full Name", personal?.name)
-            RowField("Gender", personal?.gender)
-            RowField("Date of Birth", personal?.dob)
-            RowField("Nationality", personal?.nationality)
-            RowField("Religion", personal?.religion)
-            RowField("Primary Mobile", phoneWithCountryCode(personal?.mobileNo))
-            RowField("Secondary Phone", phoneWithCountryCode(personal?.phoneNo))
-            RowField("Email Address", personal?.email, maxLines = 2)
-            if (!personal?.aadharNo.isNullOrBlank()) {
-                AadhaarField(personal.aadharNo)
-            }
-        }
-
-        SectionCard(title = "FAMILY & PARENT DETAILS") {
-            RowField("Father's Name", parents?.fatherName)
-            RowField("Father's Occupation", parents?.fatherOccupation)
-            RowField("Father's Mobile", phoneWithCountryCode(parents?.fatherMobile))
-            RowField("Mother's Name", parents?.motherName)
-            RowField("Mother's Occupation", parents?.motherOccupation)
-            RowField("Mother's Mobile", phoneWithCountryCode(parents?.motherMobile))
-            RowField("Annual Family Income", formatRupees(parents?.annualIncome))
-        }
-
-        if (correspondence != null || permanent != null) {
-            SectionCard(title = "ADDRESS") {
-                if (correspondence != null) {
-                    AddressBlock(
-                        label = if (permanent == correspondence) {
-                            "Correspondence & permanent"
-                        } else {
-                            "Correspondence"
-                        },
-                        address = correspondence
-                    )
-                }
-
-                if (permanent != null && permanent != correspondence) {
-                    if (correspondence != null) {
-                        Spacer(modifier = Modifier.height(2.dp))
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(1.dp)
-                                .background(TrackerColors.HairlineBorder)
-                        )
-                        Spacer(modifier = Modifier.height(2.dp))
-                    }
-                    AddressBlock(label = "Permanent", address = permanent)
-                }
-            }
-        }
+    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        ProfileBlocks(blocks)
 
         if (education.isNotEmpty()) {
-            SectionCard(title = "PRIOR EDUCATION") {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    education.forEach { edu ->
-                        EducationCard(edu)
+            if (LocalProfileStyle.current == ProfileStyle.CLASSIC) {
+                ProfileCard(title = "PRIOR EDUCATION") {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        education.forEach { edu ->
+                            EducationCard(edu)
+                        }
                     }
                 }
+            } else {
+                // One section per qualification, in the style's own layout.
+                ProfileBlocks(education.map(::educationBlock))
             }
         }
     }
+}
+
+private fun educationBlock(edu: EducationRecord): ProfileBlock {
+    val obtained = edu.obtainedMarks.toDoubleOrNull()
+    val max = edu.maxMarks.toDoubleOrNull()
+    val score = if (obtained != null && max != null && max > 0) " (${formatPercentage(obtained / max * 100)})" else ""
+    return ProfileBlock(
+        edu.qualification.uppercase(),
+        listOfNotNull(
+            field("Passed", edu.yearOfPass),
+            field("Hall ticket", edu.htNo),
+            field("Institute", edu.institute, wide = true),
+            field("Board", edu.board, wide = true),
+            field("Marks", "${edu.obtainedMarks} / ${edu.maxMarks}$score".takeIf {
+                edu.obtainedMarks.isNotBlank() && edu.maxMarks.isNotBlank()
+            }, good = true),
+            field("Grade", edu.gradeLetter),
+            field("Grade points", edu.gradePoints)
+        )
+    )
 }
 
 @Composable
@@ -698,123 +697,9 @@ private fun EducationCard(edu: EducationRecord) {
     }
 }
 
-@Composable
-private fun AddressBlock(label: String, address: String) {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(
-            text = label.uppercase(),
-            color = TrackerColors.TextSubtle,
-            fontSize = 9.sp,
-            fontWeight = FontWeight.Bold,
-            fontFamily = FontFamily.SansSerif,
-            letterSpacing = 0.6.sp
-        )
-
-        Text(
-            text = address,
-            color = TrackerColors.TextPrimary,
-            fontSize = 13.sp,
-            fontFamily = FontFamily.SansSerif,
-            lineHeight = 19.sp
-        )
-    }
-}
-
-@Composable
-private fun BlockField(label: String, value: String?) {
-    val displayValue = value?.takeIf { it.isNotBlank() } ?: return
-
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(
-            text = label,
-            color = TrackerColors.TextSecondary,
-            fontSize = 12.sp,
-            fontFamily = FontFamily.SansSerif,
-            lineHeight = 18.sp
-        )
-        Text(
-            text = displayValue,
-            color = TrackerColors.TextPrimary,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Medium,
-            fontFamily = FontFamily.SansSerif,
-            lineHeight = 19.sp
-        )
-    }
-}
-
-@Composable
-private fun AadhaarField(value: String) {
-    var revealed by remember { mutableStateOf(false) }
-    val digits = value.filter { it.isDigit() }
-
-    val displayValue = when {
-        revealed && digits.length == 12 ->
-            "${digits.take(4)} ${digits.substring(4, 8)} ${digits.takeLast(4)}"
-        revealed -> value
-        digits.length >= 4 -> "•••• •••• ${digits.takeLast(4)}"
-        else -> "•••• •••• ••••"
-    }
-
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            text = "Aadhaar Number",
-            color = TrackerColors.TextSecondary,
-            fontSize = 12.sp,
-            fontFamily = FontFamily.SansSerif,
-            lineHeight = 18.sp,
-            modifier = Modifier.weight(0.42f)
-        )
-
-        Row(
-            modifier = Modifier.weight(0.58f),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = displayValue,
-                color = TrackerColors.TextPrimary,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Medium,
-                fontFamily = FontFamily.SansSerif,
-                lineHeight = 18.sp,
-                maxLines = 1,
-                modifier = Modifier.weight(1f)
-            )
-
-            Spacer(modifier = Modifier.width(4.dp))
-
-            Box(
-                modifier = Modifier
-                    .size(32.dp)
-                    .clip(CircleShape)
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null
-                    ) { revealed = !revealed }
-                    .semantics {
-                        contentDescription = if (revealed) {
-                            "Hide Aadhaar number"
-                        } else {
-                            "Show Aadhaar number"
-                        }
-                    },
-                contentAlignment = Alignment.Center
-            ) {
-                EyeIcon(
-                    revealed = revealed,
-                    tint = if (revealed) TrackerColors.PrimaryAccent else TrackerColors.TextSecondary
-                )
-            }
-        }
-    }
-}
-
 /** Eye / eye-with-slash glyph for the masked Aadhaar row. */
 @Composable
-private fun EyeIcon(revealed: Boolean, tint: Color, modifier: Modifier = Modifier) {
+internal fun EyeIcon(revealed: Boolean, tint: Color, modifier: Modifier = Modifier) {
     Canvas(modifier = modifier.size(18.dp)) {
         val stroke = size.width * 0.09f
         val eye = Path().apply {
@@ -884,214 +769,42 @@ private fun FeesAndConductSection(
         val totalPaid = fees?.totalPaid?.takeIf { it.isNotBlank() } ?: "00.00"
         val isDue = isAmountDue(totalDue)
 
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(14.dp))
-                .background(TrackerColors.SurfaceDark)
-                .border(1.dp, TrackerColors.HairlineBorder, RoundedCornerShape(14.dp))
-                .padding(16.dp)
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "OUTSTANDING BALANCE",
-                        color = TrackerColors.TextMuted,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold,
-                        fontFamily = FontFamily.SansSerif,
-                        letterSpacing = 0.5.sp
+        ProfileFeeSummary(totalDue, totalPayable, totalPaid, isDue)
+
+        val ledger = fees?.items.orEmpty().map {
+            ProfileField(it.feeName.ifBlank { "Fee ${it.sNo}" }, "₹${it.feeAmount.ifBlank { "—" }}")
+        }
+        val backlogs = cleanStatus(status?.backlogs, "No backlogs")
+        val disciplinary = cleanStatus(status?.disciplinary, "No complaints")
+        val counseling = cleanStatus(status?.counseling, "No counseling")
+
+        ProfileBlocks(
+            listOf(
+                ProfileBlock(
+                    "COLLEGE FEE BREAKDOWN",
+                    ledger.ifEmpty { listOf(ProfileField("Breakdown", "No fee items found on portal", wide = true)) }
+                ),
+                ProfileBlock(
+                    "INSTITUTIONAL RECORD & CONDUCT",
+                    listOf(
+                        ProfileField(
+                            "Academic Standing", backlogs,
+                            good = backlogs.contains("no backlogs", ignoreCase = true)
+                        ),
+                        ProfileField(
+                            "Disciplinary Record", disciplinary,
+                            good = disciplinary.contains("no complaints", ignoreCase = true)
+                        ),
+                        ProfileField("Campus Outing Approvals", cleanStatus(status?.outings, "No outings")),
+                        ProfileField("Faculty Counseling", counseling, wide = counseling.length > 24)
                     )
-
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(4.dp))
-                            .background(if (isDue) TrackerColors.WarningAmberSubtle else TrackerColors.SafeEmeraldSubtle)
-                            .border(
-                                1.dp,
-                                if (isDue) TrackerColors.WarningAmber.copy(alpha = 0.5f) else TrackerColors.SafeEmerald.copy(alpha = 0.5f),
-                                RoundedCornerShape(4.dp)
-                            )
-                            .padding(horizontal = 8.dp, vertical = 2.dp)
-                    ) {
-                        Text(
-                            text = if (isDue) "DUES PENDING" else "CLEARED",
-                            color = if (isDue) TrackerColors.WarningAmber else TrackerColors.SafeEmerald,
-                            fontSize = 9.sp,
-                            fontWeight = FontWeight.Bold,
-                            fontFamily = FontFamily.Monospace
-                        )
-                    }
-                }
-
-                Text(
-                    text = "₹$totalDue",
-                    color = TrackerColors.TextPrimary,
-                    fontSize = 28.sp,
-                    fontWeight = FontWeight.Black,
-                    fontFamily = FontFamily.SansSerif
                 )
-
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(1.dp)
-                        .background(TrackerColors.HairlineBorder)
-                )
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Column {
-                        Text(
-                            text = "TOTAL PAYABLE",
-                            color = TrackerColors.TextSubtle,
-                            fontSize = 9.sp,
-                            fontWeight = FontWeight.Bold,
-                            fontFamily = FontFamily.SansSerif
-                        )
-                        Text(
-                            text = "₹$totalPayable",
-                            color = TrackerColors.TextSecondary,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            fontFamily = FontFamily.Monospace
-                        )
-                    }
-
-                    Column(horizontalAlignment = Alignment.End) {
-                        Text(
-                            text = "TOTAL PAID",
-                            color = TrackerColors.TextSubtle,
-                            fontSize = 9.sp,
-                            fontWeight = FontWeight.Bold,
-                            fontFamily = FontFamily.SansSerif
-                        )
-                        Text(
-                            text = "₹$totalPaid",
-                            color = TrackerColors.SafeEmerald,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            fontFamily = FontFamily.Monospace
-                        )
-                    }
-                }
-            }
-        }
-
-        // --- 2. Itemized Ledger Breakdown ---
-        SectionCard(title = "COLLEGE FEE BREAKDOWN") {
-            if (fees != null && fees.items.isNotEmpty()) {
-                Column {
-                    fees.items.forEachIndexed { index, item ->
-                        if (index > 0) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(1.dp)
-                                    .background(TrackerColors.HairlineBorder)
-                            )
-                        }
-
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 8.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.Top
-                        ) {
-                            Row(
-                                modifier = Modifier.weight(1f),
-                                verticalAlignment = Alignment.Top
-                            ) {
-                                Text(
-                                    text = "${item.sNo}.",
-                                    color = TrackerColors.TextMuted,
-                                    fontSize = 11.sp,
-                                    fontFamily = FontFamily.Monospace,
-                                    modifier = Modifier
-                                        .width(22.dp)
-                                        .padding(top = 1.dp)
-                                )
-                                Text(
-                                    text = item.feeName,
-                                    color = TrackerColors.TextPrimary,
-                                    fontSize = 13.sp,
-                                    fontFamily = FontFamily.SansSerif,
-                                    lineHeight = 17.sp,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-
-                            Spacer(modifier = Modifier.width(12.dp))
-
-                            Text(
-                                text = "₹${item.feeAmount.ifBlank { "—" }}",
-                                color = TrackerColors.TextSecondary,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                fontFamily = FontFamily.Monospace,
-                                textAlign = TextAlign.End
-                            )
-                        }
-                    }
-                }
-            } else {
-                Text(
-                    text = "No fee breakdown items found on portal.",
-                    color = TrackerColors.TextMuted,
-                    fontSize = 12.sp,
-                    fontFamily = FontFamily.SansSerif
-                )
-            }
-        }
-
-        // --- 3. Institutional Record & Discipline ---
-        SectionCard(title = "INSTITUTIONAL RECORD & CONDUCT") {
-            val backlogs = cleanStatus(status?.backlogs, "No backlogs")
-            val outings = cleanStatus(status?.outings, "No outings")
-            val counseling = cleanStatus(status?.counseling, "No counseling")
-            val disciplinary = cleanStatus(status?.disciplinary, "No complaints")
-
-            StatusRow(
-                label = "Academic Standing",
-                value = backlogs,
-                isClear = backlogs.contains("no backlogs", ignoreCase = true)
             )
-
-            StatusRow(
-                label = "Disciplinary Record",
-                value = disciplinary,
-                isClear = disciplinary.contains("no complaints", ignoreCase = true)
-            )
-
-            StatusRow(
-                label = "Campus Outing Approvals",
-                value = outings,
-                isClear = true
-            )
-
-            StatusRow(
-                label = "Faculty Counseling",
-                value = counseling,
-                isClear = true
-            )
-        }
+        )
 
         // --- 4. Account Actions ---
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(12.dp))
-                .background(TrackerColors.SurfaceDark)
-                .border(1.dp, TrackerColors.HairlineBorder, RoundedCornerShape(12.dp))
-        ) {
+        ProfileCard(title = null, padding = 0.dp) {
+            Column {
             // Sync row
             Row(
                 modifier = Modifier
@@ -1148,6 +861,7 @@ private fun FeesAndConductSection(
                     fontSize = 14.sp,
                     fontFamily = FontFamily.SansSerif
                 )
+            }
             }
         }
     }
@@ -1315,77 +1029,6 @@ private fun SignOutGlyph(
 // UI BUILDING BLOCKS & COMPONENTS
 // ============================================================================
 
-@Composable
-private fun SectionCard(
-    title: String,
-    content: @Composable () -> Unit
-) {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(TrackerColors.SurfaceDark)
-            .border(1.dp, TrackerColors.HairlineBorder, RoundedCornerShape(12.dp))
-            .padding(16.dp)
-    ) {
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(
-                text = title,
-                color = TrackerColors.TextSecondary,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Bold,
-                fontFamily = FontFamily.SansSerif,
-                letterSpacing = 0.6.sp
-            )
-
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(1.dp)
-                    .background(TrackerColors.HairlineBorder)
-            )
-
-            content()
-        }
-    }
-}
-
-@Composable
-private fun RowField(
-    label: String,
-    value: String?,
-    maxLines: Int = 2
-) {
-    val displayValue = value?.takeIf { it.isNotBlank() } ?: return
-
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.Top
-    ) {
-        Text(
-            text = label,
-            color = TrackerColors.TextSecondary,
-            fontSize = 12.sp,
-            fontFamily = FontFamily.SansSerif,
-            lineHeight = 18.sp,
-            modifier = Modifier.weight(0.42f)
-        )
-
-        Text(
-            text = displayValue,
-            color = TrackerColors.TextPrimary,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Medium,
-            fontFamily = FontFamily.SansSerif,
-            lineHeight = 18.sp,
-            textAlign = TextAlign.Start,
-            maxLines = maxLines,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(0.58f)
-        )
-    }
-}
-
 private fun phoneWithCountryCode(value: String?): String? {
     val raw = value?.trim()?.takeIf { it.isNotBlank() } ?: return null
     return if (raw.startsWith("+")) raw else "+91 $raw"
@@ -1441,50 +1084,6 @@ private fun cleanStatus(value: String?, fallback: String): String {
         .replace("Student have no backlogs", "No backlogs", ignoreCase = true)
         .replace("No counseling data !", "No counseling", ignoreCase = true)
         .replace("No complaints !", "No complaints", ignoreCase = true)
-}
-
-@Composable
-private fun StatusRow(label: String, value: String, isClear: Boolean) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.Top
-    ) {
-        Text(
-            text = label,
-            color = TrackerColors.TextSecondary,
-            fontSize = 12.sp,
-            fontFamily = FontFamily.SansSerif,
-            lineHeight = 18.sp,
-            modifier = Modifier.weight(0.42f)
-        )
-
-        Row(
-            modifier = Modifier.weight(0.58f),
-            verticalAlignment = Alignment.Top
-        ) {
-            Box(
-                modifier = Modifier
-                    .padding(top = 6.dp)
-                    .size(6.dp)
-                    .clip(CircleShape)
-                    .background(if (isClear) TrackerColors.SafeEmerald else TrackerColors.DangerRose)
-            )
-
-            Spacer(modifier = Modifier.width(8.dp))
-
-            Text(
-                text = value,
-                color = if (isClear) TrackerColors.TextPrimary else TrackerColors.DangerRose,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Medium,
-                fontFamily = FontFamily.SansSerif,
-                lineHeight = 18.sp,
-                maxLines = 3,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f)
-            )
-        }
-    }
 }
 
 @Composable
@@ -1613,16 +1212,9 @@ internal fun CopyIcon(copied: Boolean, tint: Color, modifier: Modifier = Modifie
 
 @Composable
 private fun LoadingPlaceholderCard(message: String) {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(TrackerColors.SurfaceDark)
-            .border(1.dp, TrackerColors.HairlineBorder, RoundedCornerShape(12.dp))
-            .padding(32.dp),
-        contentAlignment = Alignment.Center
-    ) {
+    ProfileCard(title = null, padding = 32.dp) {
         Column(
+            modifier = Modifier.fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {

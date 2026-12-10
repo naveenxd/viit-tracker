@@ -60,6 +60,8 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate as rotateDraw
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
@@ -76,7 +78,7 @@ import androidx.compose.ui.unit.sp
 
 /**
  * The look of the profile page's top block. [CLASSIC] is the original card;
- * the rest swap the whole hero while the tabs and sections below stay put.
+ * the rest restyle the whole page: hero, backdrop, tabs and section cards.
  */
 enum class ProfileStyle(val id: String, val label: String, val tagline: String) {
     CLASSIC("classic", "Classic", "The original card, tidied"),
@@ -527,7 +529,7 @@ private fun StripDivider() {
 }
 
 /** Diagonal hairlines, the same texture on every banner and card. */
-private fun Modifier.diagonalHatch(color: Color, spacing: Dp = 16.dp): Modifier = drawBehind {
+internal fun Modifier.diagonalHatch(color: Color, spacing: Dp = 16.dp): Modifier = drawBehind {
     val step = spacing.toPx()
     var x = -size.height
     while (x < size.width) {
@@ -688,7 +690,7 @@ private fun CoverChip(
 // ============================================================================
 
 /** The card face: a quiet sheen and fine concentric lines in one corner. */
-private fun Modifier.idCardFace(shape: RoundedCornerShape): Modifier = this
+internal fun Modifier.idCardFace(shape: RoundedCornerShape): Modifier = this
     .clip(shape)
     .background(
         Brush.linearGradient(
@@ -782,30 +784,26 @@ private fun LanyardHero(data: ProfileHeroData, modifier: Modifier, interactive: 
         modifier = modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        // Two straps converging on a clip, drawn rather than imaged so they take
-        // the theme's own colours.
+        // One flat strap hanging from above the screen into a metal clip. It sits
+        // dead centre, clear of the header text it passes behind.
         Canvas(modifier = Modifier.fillMaxWidth().height(70.dp)) {
-            val w = size.width
+            val cx = size.width / 2
             val h = size.height
-            val half = 12.dp.toPx()
-            fun band(topX: Float, bottomX: Float): Path = Path().apply {
-                moveTo(topX - half, 0f)
-                lineTo(topX + half, 0f)
-                lineTo(bottomX + half * 0.7f, h)
-                lineTo(bottomX - half * 0.7f, h)
-                close()
+            val half = 11.dp.toPx()
+            val top = -400.dp.toPx()
+            val end = h - 24.dp.toPx()
+            drawRect(strap, Offset(cx - half, top), Size(half * 2, end - top))
+            listOf(-half, -half * 0.55f, half * 0.55f, half).forEach { dx ->
+                drawLine(strapEdge, Offset(cx + dx, top), Offset(cx + dx, end), 1.5f)
             }
-            val left = band(w * 0.24f, w * 0.47f)
-            val right = band(w * 0.76f, w * 0.53f)
-            drawPath(left, strap)
-            drawPath(left, strapEdge, style = Stroke(1f))
-            drawPath(right, strap)
-            drawPath(right, strapEdge, style = Stroke(1f))
             drawRoundRect(
-                strapEdge,
-                topLeft = Offset(w / 2 - 15.dp.toPx(), h - 10.dp.toPx()),
-                size = Size(30.dp.toPx(), 12.dp.toPx()),
-                cornerRadius = CornerRadius(4.dp.toPx())
+                strapEdge, Offset(cx - half - 2.dp.toPx(), end), Size(half * 2 + 4.dp.toPx(), 9.dp.toPx()),
+                CornerRadius(3.dp.toPx())
+            )
+            drawCircle(strapEdge, 7.dp.toPx(), Offset(cx, end + 14.dp.toPx()), style = Stroke(2.5.dp.toPx()))
+            drawRoundRect(
+                strapEdge, Offset(cx - 5.dp.toPx(), h - 6.dp.toPx()), Size(10.dp.toPx(), 12.dp.toPx()),
+                CornerRadius(3.dp.toPx())
             )
         }
 
@@ -1028,7 +1026,6 @@ private fun WalletHero(data: ProfileHeroData, modifier: Modifier, interactive: B
     val accent = attendanceAccent(data)
     val page = TrackerColors.PureBlack
     val dash = TrackerColors.HairlineBorderLight
-    val barColor = TrackerColors.TextPrimary
     val progress = if (data.hasAttendance) (data.pct / 100.0).toFloat().coerceIn(0f, 1f) else 0f
     val track = TrackerColors.HairlineBorderLight
 
@@ -1105,23 +1102,25 @@ private fun WalletHero(data: ProfileHeroData, modifier: Modifier, interactive: B
                 data.admissionNo?.let { IdField("ADMISSION", it, end = true) }
             }
 
-            // Barcode derived from the hall ticket, so it is stable per student.
-            Canvas(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 18.dp, vertical = 14.dp)
-                    .height(40.dp)
-            ) {
-                val seed = data.rollNo.ifBlank { "STUDENT" }
-                var x = 0f
-                var i = 0
-                while (x < size.width) {
-                    val code = seed[i % seed.length].code + i * 7
-                    val bar = 1.5f + (code % 3) * 1.4f
-                    val gap = 2f + (code % 4) * 1.2f
-                    drawRect(barColor.copy(alpha = 0.85f), Offset(x, 0f), Size(bar, size.height))
-                    x += bar + gap
-                    i++
+            // Code 128 of the hall ticket. Black on white in every theme, with a
+            // quiet zone each side, or scanners will not read it.
+            code128Widths(data.rollNo)?.let { widths ->
+                Canvas(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 18.dp, vertical = 14.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(Color.White)
+                        .padding(vertical = 8.dp)
+                        .height(40.dp)
+                        .semantics { contentDescription = "Barcode of hall ticket ${data.rollNo}" }
+                ) {
+                    val module = size.width / (widths.sum() + 20)
+                    var x = module * 10
+                    widths.forEachIndexed { index, width ->
+                        if (index % 2 == 0) drawRect(Color.Black, Offset(x, 0f), Size(width * module, size.height))
+                        x += width * module
+                    }
                 }
             }
         }

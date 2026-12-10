@@ -1,5 +1,10 @@
 package com.vignan.tracker
 
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -254,11 +259,14 @@ fun AttendanceScreen() {
 
     Scaffold(
         containerColor = TrackerColors.PureBlack,
+        // Screens draw behind the transparent system bars and inset themselves.
+        contentWindowInsets = WindowInsets.systemBars.only(WindowInsetsSides.Horizontal),
         modifier = Modifier.fillMaxSize(),
         snackbarHost = {
             SnackbarHost(hostState = snackbarHostState) { data ->
                 Box(
                     modifier = Modifier
+                        .navigationBarsPadding()
                         .padding(16.dp)
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(10.dp))

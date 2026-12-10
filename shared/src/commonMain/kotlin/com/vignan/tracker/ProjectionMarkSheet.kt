@@ -280,7 +280,7 @@ internal fun ProjectionMarkSheet(kind: MarkKind, onDismiss: () -> Unit) {
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun TrackerSheet(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+internal fun TrackerSheet(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     SheetBackdropBlur()

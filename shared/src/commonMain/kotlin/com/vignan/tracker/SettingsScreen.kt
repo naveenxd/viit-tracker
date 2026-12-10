@@ -1,5 +1,7 @@
 package com.vignan.tracker
 
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -96,7 +98,9 @@ fun SettingsScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(TrackerColors.PureBlack)
+            .statusBarsPadding()
             .verticalScroll(rememberScrollState())
+            .navigationBarsPadding()
             .padding(horizontal = 16.dp)
     ) {
         // Deliberately NOT the shared ScreenHeader: its eyebrow/title/subtitle

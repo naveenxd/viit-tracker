@@ -1,5 +1,6 @@
 package com.vignan.tracker
 
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -79,6 +80,7 @@ fun LoginScreen(
             .fillMaxSize()
             .background(TrackerColors.PureBlack)
             .pointerInput(Unit) { detectTapGestures(onTap = { focusManager.clearFocus() }) }
+            .statusBarsPadding()
             .navigationBarsPadding()
             .imePadding()
             .verticalScroll(scrollState)
