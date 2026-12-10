@@ -479,7 +479,7 @@ internal fun ProfileFeeSummary(due: String, payable: String, paid: String, isDue
             // A solid block of the verdict colour, amount knocked out of it.
             Column(Modifier.fillMaxWidth().background(tone).padding(16.dp)) {
                 Text(
-                    "YOU OWE", color = TrackerColors.PureBlack, fontSize = 14.sp,
+                    if (isDue) "YOU OWE" else verdict, color = TrackerColors.PureBlack, fontSize = 14.sp,
                     fontWeight = FontWeight.Black, fontFamily = Sans, letterSpacing = 2.sp
                 )
                 big(48f, TrackerColors.PureBlack)
