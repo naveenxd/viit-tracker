@@ -419,17 +419,15 @@ fun ProfileScreen(
                     }
 
                     ProfileSection.MARKS -> {
-                        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                            val blocks = marksBlocks(profile?.marks)
-                            if (blocks.isEmpty()) {
-                                ProfileCard(title = "MARKS") {
-                                    Text(
-                                        if (isRefreshing) "Syncing…" else "No marks found. Sync from ERP in Records.",
-                                        color = TrackerColors.TextMuted, fontSize = 12.sp
-                                    )
-                                }
-                            } else ProfileBlocks(blocks)
-                        }
+                        val marks = profile?.marks
+                        if (marks == null || (marks.semesters.isEmpty() && marks.attendance.isEmpty())) {
+                            ProfileCard(title = "MARKS") {
+                                Text(
+                                    if (isRefreshing) "Syncing…" else "No marks found. Sync from ERP in Records.",
+                                    color = TrackerColors.TextMuted, fontSize = 12.sp
+                                )
+                            }
+                        } else ProfileMarks(marks)
                     }
 
                     ProfileSection.FEES_RECORD -> {

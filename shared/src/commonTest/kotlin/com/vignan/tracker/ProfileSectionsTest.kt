@@ -19,8 +19,20 @@ class ProfileSectionsTest {
     }
 
     @Test
-    fun marksListNewestSemesterFirst() {
-        val marks = MarksInfo(semesters = listOf(SemesterMarks("I Semester"), SemesterMarks("II Semester")))
-        assertEquals(listOf("OVERALL", "II SEMESTER", "I SEMESTER"), marksBlocks(marks).map { it.title })
+    fun semestersJoinGradesWithAttendance() {
+        val marks = MarksInfo(
+            semesters = listOf(SemesterMarks("I Semester", subjects = listOf(SubjectMark("EP LAB", "A", "1.0")))),
+            attendance = listOf(
+                SemesterAttendance("V Semester", subjects = listOf(PastSubjectAttendance("ML"))),
+                SemesterAttendance(
+                    "I Semester",
+                    subjects = listOf(PastSubjectAttendance("EPLAB", held = 4), PastSubjectAttendance("WT"))
+                )
+            )
+        )
+        val (first, fifth) = semesterViews(marks)
+        assertEquals("A" to 4, first.subjects.single().let { it.grade to it.attendance?.held })
+        assertEquals(listOf("WT"), first.others.map { it.name })
+        assertEquals("V" to null, fifth.numeral to fifth.subjects.single().grade)
     }
 }
