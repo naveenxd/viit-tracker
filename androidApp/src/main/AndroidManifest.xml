@@ -42,23 +42,18 @@
                 android:resource="@xml/file_paths" />
         </provider>
 
-        <service
-            android:name=".WidgetRefreshJob"
-            android:exported="true"
-            android:permission="android.permission.BIND_JOB_SERVICE" />
-
-        <!-- Attendance Widget Provider (4:2) -->
+        <!-- Attendance Widget Provider (Glance, 4:2) -->
         <receiver
-            android:name=".AttendanceAppWidget"
+            android:name=".AttendanceGlanceReceiver"
             android:exported="true"
             android:label="@string/widget_title">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
-            
+
             <meta-data
                 android:name="android.appwidget.provider"
-                android:resource="@xml/widget_attendance_info" />
+                android:resource="@xml/glance_widget_info" />
         </receiver>
     </application>
 

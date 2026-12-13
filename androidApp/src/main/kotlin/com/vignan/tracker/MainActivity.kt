@@ -63,7 +63,7 @@ class MainActivity : FragmentActivity() {
 
         // Keep the widget on the same snapshot as the app: render the cache now
         // and observe later app fetches. No-op when no widget is placed.
-        WidgetUpdater.updateAll(applicationContext)
+        GlanceWidgetUpdater.updateAll(applicationContext)
 
         setContent {
             TrackerTheme {

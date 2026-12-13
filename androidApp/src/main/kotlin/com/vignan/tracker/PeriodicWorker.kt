@@ -36,7 +36,7 @@ class PeriodicWorker(appContext: Context, params: WorkerParameters) :
 
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
         AppContextProvider.context = applicationContext
-        runCatching { WidgetUpdater.refresh(applicationContext, false) }
+        runCatching { GlanceWidgetUpdater.refresh(applicationContext, false) }
         dangerAlert(applicationContext)
         if (BuildConfig.DISTRIBUTION == "github") updateNotice(applicationContext)
         Result.success()
