@@ -34,6 +34,14 @@ internal class LoginAttemptLimiter(
         failures.clear()
     }
 
+    /** Saved form, so the limit survives an app kill. */
+    fun exportFailures(): String = failures.joinToString(",")
+
+    fun importFailures(saved: String?) {
+        failures.clear()
+        saved?.split(',')?.mapNotNull { it.trim().toLongOrNull() }?.sorted()?.forEach { failures.addLast(it) }
+    }
+
     private fun prune(nowMs: Long) {
         while (failures.isNotEmpty() && nowMs - failures.first() >= windowMs) {
             failures.removeFirst()

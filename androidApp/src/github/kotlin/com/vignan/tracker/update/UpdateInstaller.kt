@@ -101,7 +101,12 @@ object UpdateInstaller {
      * installer.
      */
     fun verifyChecksum(apk: DownloadedApk, expectedSha256: String?) {
-        if (expectedSha256.isNullOrBlank()) return
+        // Fail closed: no published hash means no install. A missing hash is a
+        // release-manifest bug, not permission to install unverified bytes.
+        if (expectedSha256.isNullOrBlank()) {
+            apk.file.delete()
+            throw ChecksumMismatchException()
+        }
         if (!apk.sha256.equals(expectedSha256.trim(), ignoreCase = true)) {
             apk.file.delete()
             throw ChecksumMismatchException()

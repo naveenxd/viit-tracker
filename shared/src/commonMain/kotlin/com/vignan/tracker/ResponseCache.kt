@@ -75,16 +75,32 @@ object ResponseCache {
         store: CredentialStore = getCredentialStore()
     ) = write(PROFILE_KEY, ProfileInfo.serializer(), profile, store)
 
+    private const val STAMP_PREFIX = "@fetchedAt:"
+    private const val STALE_AFTER_MS = 7L * 24 * 60 * 60 * 1000
+
     private suspend fun <T> read(
         key: String,
         serializer: DeserializationStrategy<T>,
         store: CredentialStore
     ): T? {
-        val json = store.getCachedResponse(key) ?: return null
+        val raw = store.getCachedResponse(key) ?: return null
+        val (stamp, json) = stampAndBody(raw)
+        if (stamp != null && System.currentTimeMillis() - stamp > STALE_AFTER_MS) return null
         return withContext(Dispatchers.Default) {
             runCatching { AppJson.decodeFromString(serializer, json) }.getOrNull()
         }
     }
+
+    internal fun stampAndBody(raw: String): Pair<Long?, String> {
+        if (!raw.startsWith(STAMP_PREFIX)) return null to raw
+        val nl = raw.indexOf('\n')
+        if (nl < 0) return null to raw
+        val stamp = raw.substring(STAMP_PREFIX.length, nl).trim().toLongOrNull()
+        return stamp to raw.substring(nl + 1)
+    }
+
+    internal fun withStamp(json: String, atMs: Long = System.currentTimeMillis()): String =
+        "$STAMP_PREFIX$atMs\n$json" 
 
     private suspend fun <T> write(
         key: String,
@@ -94,10 +110,11 @@ object ResponseCache {
     ) {
         try {
             val json = withContext(Dispatchers.Default) { AppJson.encodeToString(serializer, value) }
-            store.saveCachedResponse(key, json)
+            store.saveCachedResponse(key, withStamp(json))
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
+            appLogError("ResponseCache", "Cache write failed for $key")
             // A cache write failure must not discard the successful response.
         }
     }

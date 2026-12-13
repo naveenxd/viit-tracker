@@ -102,6 +102,8 @@ object AppSettings {
         // already have restored the values, and the async read must not undo
         // them on the way up.
         applyStoredTheme(store.getThemeMode(), store.getAmoledDark())
+        biometricLockEnabled = store.getBiometricLockEnabled() ?: false
+        crashReportsEnabled = store.getCrashReportsEnabled() ?: true
     }
 
     suspend fun setUse24HourClock(enabled: Boolean, store: CredentialStore = getCredentialStore()) {
@@ -181,6 +183,22 @@ object AppSettings {
         } else {
             storedAmoled?.let { amoledDark = it }
         }
+    }
+
+    var biometricLockEnabled by mutableStateOf(false)
+        private set
+
+    var crashReportsEnabled by mutableStateOf(true)
+        private set
+
+    suspend fun setBiometricLockEnabled(enabled: Boolean, store: CredentialStore = getCredentialStore()) {
+        biometricLockEnabled = enabled
+        store.saveBiometricLockEnabled(enabled)
+    }
+
+    suspend fun setCrashReportsEnabled(enabled: Boolean, store: CredentialStore = getCredentialStore()) {
+        crashReportsEnabled = enabled
+        store.saveCrashReportsEnabled(enabled)
     }
 
     /** Seeded by the platform before the first composition. See [systemDark]. */

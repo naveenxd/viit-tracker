@@ -29,6 +29,19 @@ class AttendanceRepository(
          */
         private val loginMutex = Mutex()
         private val loginLimiter = LoginAttemptLimiter(MAX_ATTEMPTS_PER_HOUR, ONE_HOUR_MS)
+        @Volatile private var limiterLoaded = false
+
+        private suspend fun limiter(store: CredentialStore): LoginAttemptLimiter {
+            if (!limiterLoaded) {
+                loginLimiter.importFailures(store.getLoginFailures())
+                limiterLoaded = true
+            }
+            return loginLimiter
+        }
+        private suspend fun persistLimiter(store: CredentialStore) {
+            val v = loginLimiter.exportFailures()
+            store.saveLoginFailures(v.ifBlank { null })
+        }
     }
 
     /**
@@ -84,17 +97,17 @@ class AttendanceRepository(
         rememberMe: Boolean = true,
         currentTimeMs: Long = System.currentTimeMillis()
     ): Result<Unit> {
-        val retryAfter = loginMutex.withLock { loginLimiter.retryAfterSeconds(currentTimeMs) }
+        val retryAfter = loginMutex.withLock { limiter(store).retryAfterSeconds(currentTimeMs) }
         if (retryAfter != null) return Result.failure(ApiError.RateLimited(retryAfter))
 
         val creds = CredentialsRequest(rollNo.trim(), password)
         return try {
             api.verifyCredentials(creds)
-            loginMutex.withLock { loginLimiter.recordSuccess() }
+            loginMutex.withLock { limiter(store).recordSuccess(); persistLimiter(store) }
             store.save(StoredCredentials(creds.rollNo, creds.password, rememberMe, currentTimeMs))
             Result.success(Unit)
         } catch (e: ApiError.InvalidCredentials) {
-            loginMutex.withLock { loginLimiter.recordFailure(currentTimeMs) }
+            loginMutex.withLock { limiter(store).recordFailure(currentTimeMs); persistLimiter(store) }
             Result.failure(e)
         } catch (e: CancellationException) {
             throw e
@@ -111,7 +124,7 @@ class AttendanceRepository(
         currentTimeMs: Long = System.currentTimeMillis(),
         source: AttendanceSnapshotSource = AttendanceSnapshotSource.APP
     ): Result<LiveAttendanceResponse> = fetchMutex.withLock {
-        val retryAfter = loginMutex.withLock { loginLimiter.retryAfterSeconds(currentTimeMs) }
+        val retryAfter = loginMutex.withLock { limiter(store).retryAfterSeconds(currentTimeMs) }
         if (retryAfter != null) return@withLock Result.failure(ApiError.RateLimited(retryAfter))
 
         val r = rollNo
@@ -132,7 +145,7 @@ class AttendanceRepository(
                 CredentialsRequest(creds.rollNo, creds.password),
                 effectiveTarget
             )
-            loginMutex.withLock { loginLimiter.recordSuccess() }
+            loginMutex.withLock { limiter(store).recordSuccess(); persistLimiter(store) }
             // Save valid credentials & publish the one shared snapshot. Publishing
             // persists the cache and wakes the other surface.
             store.save(creds.copy(lastLoginTimestamp = currentTimeMs))
@@ -140,20 +153,10 @@ class AttendanceRepository(
             AttendanceCache.publish(response, source, store)
             Result.success(response)
         } catch (e: ApiError.InvalidCredentials) {
-            loginMutex.withLock { loginLimiter.recordFailure(currentTimeMs) }
+            loginMutex.withLock { limiter(store).recordFailure(currentTimeMs); persistLimiter(store) }
             clearLocalSessionState()
             AttendanceCache.invalidate(source)
             Result.failure(e)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Throwable) {
-            Result.failure(e)
-        }
-    }
-
-    suspend fun simulateBunk(request: SimulateBunkRequest): Result<SimulateBunkResponse> {
-        return try {
-            Result.success(api.simulateBunk(request))
         } catch (e: CancellationException) {
             throw e
         } catch (e: Throwable) {

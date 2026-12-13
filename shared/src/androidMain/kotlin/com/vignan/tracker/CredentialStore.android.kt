@@ -9,6 +9,8 @@ import kotlinx.coroutines.withContext
 
 object AppContextProvider {
     var context: Context? = null
+    /** Foreground activity for biometric prompts; set by MainActivity. */
+    var activity: Any? = null
 }
 
 class AndroidCredentialStore(private val contextProvider: () -> Context?) : CredentialStore {
@@ -47,6 +49,7 @@ class AndroidCredentialStore(private val contextProvider: () -> Context?) : Cred
                 deleteLegacyPlaintextFallback(ctx)
             }
         } catch (e: Exception) {
+            appLogError("CredentialStore", "Encrypted store unavailable; credentials stay in memory only")
             // Credentials stay in memory for this process; a restart asks for
             // the password again rather than persisting it in the clear.
             prefsUnavailable = true
@@ -179,43 +182,32 @@ class AndroidCredentialStore(private val contextProvider: () -> Context?) : Cred
         }
     }
 
-    override suspend fun getUse24HourClock(): Boolean? = withContext(Dispatchers.IO) {
-        synchronized(this@AndroidCredentialStore) {
-            val prefs = getPrefs() ?: return@synchronized null
-            return@synchronized if (prefs.contains("use_24h_clock")) prefs.getBoolean("use_24h_clock", false) else null
+override suspend fun getUse24HourClock(): Boolean? = withContext(Dispatchers.IO) {
+        val ui = contextProvider()?.getSharedPreferences(UI_PREFS, Context.MODE_PRIVATE)
+        if (ui != null && ui.contains("use_24h_clock")) return@withContext ui.getBoolean("use_24h_clock", false)
+        // One-time migration: old builds kept this in the encrypted store.
+        val enc = getPrefs()
+        if (enc != null && enc.contains("use_24h_clock")) {
+            val v = enc.getBoolean("use_24h_clock", false)
+            ui?.edit()?.putBoolean("use_24h_clock", v)?.apply()
+            return@withContext v
         }
+        null
     }
 
     override suspend fun saveUse24HourClock(enabled: Boolean): Unit = withContext(Dispatchers.IO) {
-        synchronized(this@AndroidCredentialStore) {
-            val prefs = getPrefs() ?: return@synchronized
-            prefs.edit().putBoolean("use_24h_clock", enabled).apply()
-        }
+        contextProvider()?.getSharedPreferences(UI_PREFS, Context.MODE_PRIVATE)
+            ?.edit()?.putBoolean("use_24h_clock", enabled)?.apply()
     }
 
-    override suspend fun getThemeMode(): String? = withContext(Dispatchers.IO) {
-        synchronized(this@AndroidCredentialStore) {
-            // The unencrypted mirror is authoritative: saveThemeMode writes it
-            // first, so it can never lag the encrypted copy (a kill between the
-            // two queued writes flushes the mirror ahead of it). Reading the same
-            // value as primeThemeMode keeps the field and the palette from ever
-            // disagreeing about the active mode.
-            peekThemeMode()?.let { return@synchronized it }
-            val prefs = getPrefs() ?: return@synchronized null
-            return@synchronized prefs.getString("theme_mode", null)
+override suspend fun getThemeMode(): String? = withContext(Dispatchers.IO) {
+        peekThemeMode() ?: getPrefs()?.getString("theme_mode", null)?.also {
+            contextProvider()?.getSharedPreferences(UI_PREFS, Context.MODE_PRIVATE)?.edit()?.putString("theme_mode", it)?.apply()
         }
     }
 
     override suspend fun saveThemeMode(id: String): Unit = withContext(Dispatchers.IO) {
-        synchronized(this@AndroidCredentialStore) {
-            // Mirror first: this is the copy the next cold start reads synchronously,
-            // so it must be on disk even if the encrypted write below never lands.
-            contextProvider()?.getSharedPreferences(UI_PREFS, Context.MODE_PRIVATE)
-                ?.edit()?.putString("theme_mode", id)?.apply()
-
-            val prefs = getPrefs() ?: return@synchronized
-            prefs.edit().putString("theme_mode", id).apply()
-        }
+        contextProvider()?.getSharedPreferences(UI_PREFS, Context.MODE_PRIVATE)?.edit()?.putString("theme_mode", id)?.apply()
     }
 
     override fun peekThemeMode(): String? =
@@ -223,23 +215,10 @@ class AndroidCredentialStore(private val contextProvider: () -> Context?) : Cred
             ?.getSharedPreferences(UI_PREFS, Context.MODE_PRIVATE)
             ?.getString("theme_mode", null)
 
-    override suspend fun getAmoledDark(): Boolean? = withContext(Dispatchers.IO) {
-        synchronized(this@AndroidCredentialStore) {
-            // Mirror-authoritative, for the same reason as [getThemeMode].
-            peekAmoledDark()?.let { return@synchronized it }
-            val prefs = getPrefs() ?: return@synchronized null
-            return@synchronized if (prefs.contains("amoled_dark")) prefs.getBoolean("amoled_dark", false) else null
-        }
-    }
+override suspend fun getAmoledDark(): Boolean? = withContext(Dispatchers.IO) { peekAmoledDark() }
 
     override suspend fun saveAmoledDark(enabled: Boolean): Unit = withContext(Dispatchers.IO) {
-        synchronized(this@AndroidCredentialStore) {
-            contextProvider()?.getSharedPreferences(UI_PREFS, Context.MODE_PRIVATE)
-                ?.edit()?.putBoolean("amoled_dark", enabled)?.apply()
-
-            val prefs = getPrefs() ?: return@synchronized
-            prefs.edit().putBoolean("amoled_dark", enabled).apply()
-        }
+        contextProvider()?.getSharedPreferences(UI_PREFS, Context.MODE_PRIVATE)?.edit()?.putBoolean("amoled_dark", enabled)?.apply()
     }
 
     override fun peekAmoledDark(): Boolean? {
@@ -249,46 +228,28 @@ class AndroidCredentialStore(private val contextProvider: () -> Context?) : Cred
         return if (prefs.contains("amoled_dark")) prefs.getBoolean("amoled_dark", false) else null
     }
 
-    override suspend fun getRegisterTotalsPinned(): Boolean? = withContext(Dispatchers.IO) {
-        synchronized(this@AndroidCredentialStore) {
-            val prefs = getPrefs() ?: return@synchronized null
-            return@synchronized if (prefs.contains("register_totals_pinned")) {
-                prefs.getBoolean("register_totals_pinned", false)
-            } else {
-                null
-            }
+override suspend fun getRegisterTotalsPinned(): Boolean? = withContext(Dispatchers.IO) {
+        val ui = contextProvider()?.getSharedPreferences(UI_PREFS, Context.MODE_PRIVATE)
+        if (ui != null && ui.contains("register_totals_pinned")) return@withContext ui.getBoolean("register_totals_pinned", false)
+        // One-time migration: old builds kept this in the encrypted store.
+        val enc = getPrefs()
+        if (enc != null && enc.contains("register_totals_pinned")) {
+            val v = enc.getBoolean("register_totals_pinned", false)
+            ui?.edit()?.putBoolean("register_totals_pinned", v)?.apply()
+            return@withContext v
         }
+        null
     }
 
     override suspend fun saveRegisterTotalsPinned(enabled: Boolean): Unit = withContext(Dispatchers.IO) {
-        synchronized(this@AndroidCredentialStore) {
-            val prefs = getPrefs() ?: return@synchronized
-            prefs.edit().putBoolean("register_totals_pinned", enabled).apply()
-        }
+        contextProvider()?.getSharedPreferences(UI_PREFS, Context.MODE_PRIVATE)
+            ?.edit()?.putBoolean("register_totals_pinned", enabled)?.apply()
     }
 
-    override suspend fun getMotionEnabled(): Boolean? = withContext(Dispatchers.IO) {
-        synchronized(this@AndroidCredentialStore) {
-            // Mirror-first like the theme: the very first frame decides whether the
-            // app's entrance animations run, so this must be readable pre-composition.
-            peekMotionEnabled()?.let { return@synchronized it }
-            val prefs = getPrefs() ?: return@synchronized null
-            return@synchronized if (prefs.contains("motion_enabled")) {
-                prefs.getBoolean("motion_enabled", true)
-            } else {
-                null
-            }
-        }
-    }
+override suspend fun getMotionEnabled(): Boolean? = withContext(Dispatchers.IO) { peekMotionEnabled() }
 
     override suspend fun saveMotionEnabled(enabled: Boolean): Unit = withContext(Dispatchers.IO) {
-        synchronized(this@AndroidCredentialStore) {
-            contextProvider()?.getSharedPreferences(UI_PREFS, Context.MODE_PRIVATE)
-                ?.edit()?.putBoolean("motion_enabled", enabled)?.apply()
-
-            val prefs = getPrefs() ?: return@synchronized
-            prefs.edit().putBoolean("motion_enabled", enabled).apply()
-        }
+        contextProvider()?.getSharedPreferences(UI_PREFS, Context.MODE_PRIVATE)?.edit()?.putBoolean("motion_enabled", enabled)?.apply()
     }
 
     override fun peekMotionEnabled(): Boolean? {
@@ -311,22 +272,68 @@ class AndroidCredentialStore(private val contextProvider: () -> Context?) : Cred
         contextProvider()?.getSharedPreferences(UI_PREFS, Context.MODE_PRIVATE)
             ?.getString("profile_style", null)
 
-    override suspend fun getSundayClassesEnabled(): Boolean? = withContext(Dispatchers.IO) {
-        synchronized(this@AndroidCredentialStore) {
-            val prefs = getPrefs() ?: return@synchronized null
-            return@synchronized if (prefs.contains("sunday_classes_enabled")) {
-                prefs.getBoolean("sunday_classes_enabled", false)
-            } else {
-                null
-            }
+override suspend fun getSundayClassesEnabled(): Boolean? = withContext(Dispatchers.IO) {
+        val ui = contextProvider()?.getSharedPreferences(UI_PREFS, Context.MODE_PRIVATE)
+        if (ui != null && ui.contains("sunday_classes_enabled")) return@withContext ui.getBoolean("sunday_classes_enabled", false)
+        // One-time migration: old builds kept this in the encrypted store.
+        val enc = getPrefs()
+        if (enc != null && enc.contains("sunday_classes_enabled")) {
+            val v = enc.getBoolean("sunday_classes_enabled", false)
+            ui?.edit()?.putBoolean("sunday_classes_enabled", v)?.apply()
+            return@withContext v
         }
+        null
     }
 
     override suspend fun saveSundayClassesEnabled(enabled: Boolean): Unit = withContext(Dispatchers.IO) {
-        synchronized(this@AndroidCredentialStore) {
-            val prefs = getPrefs() ?: return@synchronized
-            prefs.edit().putBoolean("sunday_classes_enabled", enabled).apply()
+        contextProvider()?.getSharedPreferences(UI_PREFS, Context.MODE_PRIVATE)
+            ?.edit()?.putBoolean("sunday_classes_enabled", enabled)?.apply()
+    }
+
+override suspend fun getLoginFailures(): String? = withContext(Dispatchers.IO) {
+        contextProvider()?.getSharedPreferences(UI_PREFS, Context.MODE_PRIVATE)?.getString("login_failures", null)
+    }
+
+    override suspend fun saveLoginFailures(value: String?): Unit = withContext(Dispatchers.IO) {
+        val e = contextProvider()?.getSharedPreferences(UI_PREFS, Context.MODE_PRIVATE)?.edit()
+        if (value == null) e?.remove("login_failures") else e?.putString("login_failures", value)
+        e?.apply()
+    }
+
+    override suspend fun getBiometricLockEnabled(): Boolean? = withContext(Dispatchers.IO) {
+        val ui = contextProvider()?.getSharedPreferences(UI_PREFS, Context.MODE_PRIVATE)
+        if (ui != null && ui.contains("biometric_lock")) return@withContext ui.getBoolean("biometric_lock", false)
+        // One-time migration: old builds kept this in the encrypted store.
+        val enc = getPrefs()
+        if (enc != null && enc.contains("biometric_lock")) {
+            val v = enc.getBoolean("biometric_lock", false)
+            ui?.edit()?.putBoolean("biometric_lock", v)?.apply()
+            return@withContext v
         }
+        null
+    }
+
+    override suspend fun saveBiometricLockEnabled(enabled: Boolean): Unit = withContext(Dispatchers.IO) {
+        contextProvider()?.getSharedPreferences(UI_PREFS, Context.MODE_PRIVATE)
+            ?.edit()?.putBoolean("biometric_lock", enabled)?.apply()
+    }
+
+    override suspend fun getCrashReportsEnabled(): Boolean? = withContext(Dispatchers.IO) {
+        val ui = contextProvider()?.getSharedPreferences(UI_PREFS, Context.MODE_PRIVATE)
+        if (ui != null && ui.contains("crash_reports")) return@withContext ui.getBoolean("crash_reports", false)
+        // One-time migration: old builds kept this in the encrypted store.
+        val enc = getPrefs()
+        if (enc != null && enc.contains("crash_reports")) {
+            val v = enc.getBoolean("crash_reports", false)
+            ui?.edit()?.putBoolean("crash_reports", v)?.apply()
+            return@withContext v
+        }
+        null
+    }
+
+    override suspend fun saveCrashReportsEnabled(enabled: Boolean): Unit = withContext(Dispatchers.IO) {
+        contextProvider()?.getSharedPreferences(UI_PREFS, Context.MODE_PRIVATE)
+            ?.edit()?.putBoolean("crash_reports", enabled)?.apply()
     }
 
     private companion object {
