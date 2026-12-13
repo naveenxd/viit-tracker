@@ -73,23 +73,27 @@ dependencies {
     implementation(libs.compose.uiToolingPreview)
     debugImplementation(libs.compose.uiTooling)
 
-    // Ktor Client
-    implementation("io.ktor:ktor-client-core:2.3.12")
-    implementation("io.ktor:ktor-client-okhttp:2.3.12")
-    implementation("io.ktor:ktor-client-content-negotiation:2.3.12")
-    implementation("io.ktor:ktor-serialization-kotlinx-json:2.3.12")
+    // Ktor Client (versions live in gradle/libs.versions.toml)
+    implementation(libs.ktor.client.core)
+    implementation(libs.ktor.client.okhttp)
+    implementation(libs.ktor.client.content.negotiation)
+    implementation(libs.ktor.serialization.kotlinx.json)
 
     // Kotlinx Serialization
-    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
+    implementation(libs.kotlinx.serialization.json)
 
-    // Coroutines (Main dispatcher for widget toasts)
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
+    // Coroutines (Main dispatcher for widget toasts + background workers)
+    implementation(libs.kotlinx.coroutines.android)
 
     // Encrypted credential storage (widget reads the shared credential store)
-    implementation("androidx.security:security-crypto:1.1.0-alpha06")
+    implementation(libs.androidx.security.crypto)
+
+    // Periodic background work: widget refresh, danger alerts, update notice.
+    implementation(libs.androidx.work.runtime.ktx)
+    implementation(libs.androidx.fragment.ktx)
 
     // Lifecycle & ViewModel for Compose
-    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.6")
+    implementation(libs.androidx.lifecycle.viewmodelCompose)
 }
 
 android {
@@ -149,6 +153,8 @@ android {
             versionNameSuffix = "-debug"
         }
         release {
+            // Minify/shrink stays off for now: turning it on caused issues in
+            // this app (owner decision, Dec 2026). Revisit with tested rules.
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
@@ -202,5 +208,5 @@ dependencies {
 
     // app-update pulls play-services-basement, which drags in fragment 1.0.0.
     // Lint requires >=1.3.0 for ComponentActivity's ActivityResult APIs.
-    "playImplementation"("androidx.fragment:fragment:1.8.5")
+    "playImplementation"(libs.androidx.fragment.ktx)
 }

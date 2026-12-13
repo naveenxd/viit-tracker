@@ -46,14 +46,14 @@ kotlin {
             implementation(libs.androidx.lifecycle.viewmodelCompose)
             implementation(libs.androidx.lifecycle.runtimeCompose)
 
-            // Kotlinx Serialization & Coroutines
-            implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
-            implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.8.1")
+            // Kotlinx Serialization & Coroutines (versions live in gradle/libs.versions.toml)
+            implementation(libs.kotlinx.serialization.json)
+            implementation(libs.kotlinx.coroutines.core)
 
             // Ktor Client (Common)
-            implementation("io.ktor:ktor-client-core:2.3.12")
-            implementation("io.ktor:ktor-client-content-negotiation:2.3.12")
-            implementation("io.ktor:ktor-serialization-kotlinx-json:2.3.12")
+            implementation(libs.ktor.client.core)
+            implementation(libs.ktor.client.content.negotiation)
+            implementation(libs.ktor.serialization.kotlinx.json)
         }
         androidMain.dependencies {
             implementation(libs.compose.uiToolingPreview)
@@ -63,7 +63,8 @@ kotlin {
             implementation(libs.androidx.activity.compose)
 
             // Ktor Engine for Android
-            implementation("io.ktor:ktor-client-okhttp:2.3.12")
+            implementation(libs.ktor.client.okhttp)
+            implementation(libs.androidx.biometric)
         }
         commonTest.dependencies {
             implementation(libs.kotlin.test)
