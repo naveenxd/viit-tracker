@@ -5,6 +5,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.fragment.app.FragmentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
@@ -14,7 +15,7 @@ import com.vignan.tracker.analytics.AnalyticsPinger
 import com.vignan.tracker.update.UpdateOverlay
 import com.vignan.tracker.update.WhatsNewOverlay
 
-class MainActivity : ComponentActivity() {
+class MainActivity : FragmentActivity() {
 
     // Declared as a field so it is registered before onCreate runs
     // (registerForActivityResult must not be called after STARTED).
@@ -28,6 +29,10 @@ class MainActivity : ComponentActivity() {
         // Set before super.onCreate() so any code path that touches the credential
         // store during activity init already sees a valid context.
         AppContextProvider.context = applicationContext
+        AppContextProvider.activity = this
+        setHostActivity(this)
+        CrashReporter.install(applicationContext)
+        PeriodicWorker.enqueue(applicationContext)
 
         // Synchronous, before the first frame: the saved theme and the device's
         // dark-mode flag decide what the very first composition paints, and the
@@ -74,9 +79,8 @@ class MainActivity : ComponentActivity() {
     }
 
     /**
-     * Android 13+ lets an app show toasts while it is in the foreground for free, but a
-     * toast raised from a background state (the home-screen widget receiver) is dropped
-     * unless POST_NOTIFICATIONS is granted. Ask once, up front.
+     * Notifications are used for widget toasts, low-attendance alerts and
+     * update notices. Ask once, up front.
      */
     private fun requestToastPermissionIfNeeded() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return

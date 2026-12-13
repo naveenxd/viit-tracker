@@ -283,7 +283,23 @@ fun SettingsScreen(
 
         // ------------------------------------------------------- upcoming
         SettingsSection(title = "MORE") {
-            SettingsSoonRow(label = "Notifications", detail = "Class and attendance alerts")
+            SettingsToggleRow(
+                label = "Profile fingerprint lock",
+                detail = if (biometricAvailable()) "Ask before opening Profile" else "No fingerprint set up on this device",
+                checked = AppSettings.biometricLockEnabled,
+                onCheckedChange = { enabled ->
+                    scope.launch { AppSettings.setBiometricLockEnabled(enabled) }
+                }
+            )
+            SettingsDivider()
+            SettingsToggleRow(
+                label = "Send crash reports",
+                detail = "No roll number or password is sent",
+                checked = AppSettings.crashReportsEnabled,
+                onCheckedChange = { enabled ->
+                    scope.launch { AppSettings.setCrashReportsEnabled(enabled) }
+                }
+            )
             SettingsDivider()
             SettingsSoonRow(label = "Widget layout", detail = "Choose what the home-screen widget shows")
         }
