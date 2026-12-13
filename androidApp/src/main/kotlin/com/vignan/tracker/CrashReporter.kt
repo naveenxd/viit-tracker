@@ -13,7 +13,7 @@ import kotlinx.coroutines.launch
 import org.json.JSONObject
 import java.io.File
 
-/** Client-only crash reporting. Saves locally first; the server endpoint is not in this repo, so sending may fail harmlessly. */
+/** Crash reporting. Saves locally first, then sends to POST /crash on the analytics Worker (viit-tracker-analytics repo). Reports are read in that Worker's protected dashboard, Crash reports section. */
 object CrashReporter {
     private const val FILE = "last_crash.txt"
 
