@@ -25,6 +25,8 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -43,13 +45,14 @@ import kotlinx.coroutines.launch
 
 @Composable
 fun AttendanceScreen() {
-    val repository = remember { AttendanceRepository() }
+    val viewModel: AttendanceViewModel = viewModel()
+    val repository = viewModel.repository
     val scope = rememberCoroutineScope()
 
-    var rollNumber by remember { mutableStateOf("") }
+    var rollNumber by rememberSaveable { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
-    var isPasswordVisible by remember { mutableStateOf(false) }
-    var rememberMe by remember { mutableStateOf(true) }
+    var isPasswordVisible by rememberSaveable { mutableStateOf(false) }
+    var rememberMe by rememberSaveable { mutableStateOf(true) }
 
     var isInitializing by remember { mutableStateOf(true) }
     var isSessionActive by remember { mutableStateOf(false) }
