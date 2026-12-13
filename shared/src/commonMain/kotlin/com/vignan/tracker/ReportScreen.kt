@@ -227,12 +227,28 @@ fun ReportScreen(onOpenSettings: () -> Unit = {}) {
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        var showShare by remember { mutableStateOf(false) }
         ScreenHeader(
             eyebrow = "ATTENDANCE",
             title = "Subject-wise breakdown",
             subtitle = pendingRange,
-            onSettingsClick = onOpenSettings
+            onSettingsClick = onOpenSettings,
+            trailing = {
+                if (report != null) {
+                    HeaderIconButton(onClick = { showShare = true }, contentDescription = "Share") { ShareGlyph() }
+                }
+            }
         )
+        if (showShare && report != null) {
+            ShareSheet(
+                title = "Attendance report",
+                subtitle = pendingRange,
+                fileBase = "attendance-report",
+                csvText = reportCsv(report!!),
+                jsonText = reportJson(report!!),
+                onDismiss = { showShare = false }
+            )
+        }
 
         ReportModeSelector(selected = selectedMode, onSelect = { selectMode(it) })
 

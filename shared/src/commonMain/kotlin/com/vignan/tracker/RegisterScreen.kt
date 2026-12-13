@@ -97,6 +97,7 @@ fun RegisterScreen(
     var register by remember { mutableStateOf(RegisterCache.cached) }
     var isLoading by remember { mutableStateOf(RegisterCache.cached == null) }
     var error by remember { mutableStateOf<String?>(null) }
+    var showShare by remember { mutableStateOf(false) }
 
     fun load() {
         isLoading = true
@@ -145,9 +146,24 @@ fun RegisterScreen(
                     ?.let { "latest entry  $it" }
                     ?: "No entries yet",
                 onSettingsClick = onOpenSettings,
-                trailing = { RegisterReloadChip(isLoading = isLoading, onReload = { load() }) }
+                trailing = {
+                    if (register != null) {
+                        HeaderIconButton(onClick = { showShare = true }, contentDescription = "Share") { ShareGlyph() }
+                    }
+                    RegisterReloadChip(isLoading = isLoading, onReload = { load() })
+                }
             )
             RegisterViewSelector(selected = view, onSelect = { view = it })
+            if (showShare && register != null) {
+                ShareSheet(
+                    title = "Register",
+                    subtitle = register!!.latestDate.takeIf { it.isNotBlank() }?.let { "Latest entry  $it" } ?: "Day-by-day history",
+                    fileBase = "register",
+                    csvText = registerCsv(register!!),
+                    jsonText = registerJson(register!!),
+                    onDismiss = { showShare = false }
+                )
+            }
         }
 
         Spacer(modifier = Modifier.height(12.dp))
