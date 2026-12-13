@@ -100,7 +100,6 @@ class AttendanceGlanceWidget : GlanceAppWidget() {
         ) {
             // Header: name / roll + style button
             Row(
-                modifier = GlanceModifier.fillMaxSize(),
                 verticalAlignment = Alignment.Top
             ) {
                 Column(modifier = GlanceModifier.defaultWeight()) {
