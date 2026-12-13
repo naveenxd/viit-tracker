@@ -42,18 +42,44 @@
                 android:resource="@xml/file_paths" />
         </provider>
 
-        <!-- Attendance Widget Provider (Glance, 4:2) -->
+        <!-- Attendance Widgets (Glance): three separate widgets. -->
         <receiver
-            android:name=".AttendanceGlanceReceiver"
+            android:name=".AttendanceDetailedReceiver"
             android:exported="true"
-            android:label="@string/widget_title">
+            android:label="@string/widget_detailed_title">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
 
             <meta-data
                 android:name="android.appwidget.provider"
-                android:resource="@xml/glance_widget_info" />
+                android:resource="@xml/glance_widget_detailed_info" />
+        </receiver>
+
+        <receiver
+            android:name=".AttendanceMinimalReceiver"
+            android:exported="true"
+            android:label="@string/widget_minimal_title">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/glance_widget_minimal_info" />
+        </receiver>
+
+        <receiver
+            android:name=".AttendanceTodayReceiver"
+            android:exported="true"
+            android:label="@string/widget_today_title">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/glance_widget_today_info" />
         </receiver>
     </application>
 
