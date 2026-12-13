@@ -116,7 +116,6 @@ private fun String.isReadableServerMessage(): Boolean =
 
 class ApiClient(
     private val kvConfigUrl: String = "https://kv.devh.in/kv/01a0be26-998f-7f10-af66-394511241190/API",
-    private val apiKeyProvider: () -> String? = { null },
     /** Persisted lookup consulted before hitting the KV endpoint on cold starts. */
     private val baseUrlProvider: suspend () -> String? = { null },
     /** Called when a KV resolve succeeds, so the URL can be persisted for next time. */
@@ -176,6 +175,7 @@ class ApiClient(
         } catch (e: Throwable) {
             // KV is only a discovery mechanism. A timeout/outage must not brick
             // the app when a known-good bundled endpoint exists.
+            appLogError("ApiClient", "KV lookup failed; using bundled endpoint")
             null
         }
 
@@ -196,7 +196,6 @@ class ApiClient(
             client.post("$base$path") {
                 contentType(ContentType.Application.Json)
                 setBody(body)
-                apiKeyProvider()?.let { header("X-API-Key", it) }
                 header("Cache-Control", "no-store")
             }
         } catch (e: CancellationException) {
@@ -261,16 +260,6 @@ class ApiClient(
             )
         )
         val response = post("/api/attendance/report", body)
-        if (!response.status.isSuccess()) mapError(response)
-        return decode(response.bodyAsText())
-    }
-
-    /** Bunk simulator — no credentials needed. */
-    suspend fun simulateBunk(request: SimulateBunkRequest): SimulateBunkResponse {
-        val response = post(
-            "/api/attendance/simulate-bunk",
-            AppJson.encodeToString(SimulateBunkRequest.serializer(), request)
-        )
         if (!response.status.isSuccess()) mapError(response)
         return decode(response.bodyAsText())
     }

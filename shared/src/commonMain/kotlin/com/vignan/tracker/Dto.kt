@@ -25,15 +25,6 @@ data class CredentialsRequest(
     val password: String,
 )
 
-@Serializable
-data class SimulateBunkRequest(
-    val currentAttended: Int,
-    val currentHeld: Int,
-    val selectedPeriodsToday: List<Int>,
-    val fullDaysLeave: Int = 0,
-    val targetPct: Double = DEFAULT_TARGET_PCT,
-)
-
 // ---- responses ----
 
 @Serializable
@@ -294,28 +285,6 @@ data class LiveAttendanceResponse(
     val scrapedAt: String,
 )
 
-@Serializable
-data class SimulateBunkResponse(
-    val current: Snapshot,
-    val simulated: Simulated,
-    val targetPct: Double,
-)
-
-@Serializable
-data class Snapshot(
-    val attended: Int,
-    val held: Int,
-    val percentage: Double
-)
-
-@Serializable
-data class Simulated(
-    val attended: Int,
-    val held: Int,
-    val percentage: Double,
-    val dropInPercentage: Double,
-    val meetsTarget: Boolean,
-)
 
 // ---- academic register (day-by-day matrix) ----
 
