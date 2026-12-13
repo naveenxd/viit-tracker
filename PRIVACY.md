@@ -68,3 +68,7 @@ under 13.
 
 If this policy changes, the “Last updated” date above will change and the new
 version will be published with the app.
+
+## Crash reports
+
+If a crash happens, the app saves a short report on the device first. On the next launch it tries to send version, Android version, and the crash text to our own server. It does not send your roll number, password, name, or attendance data. You can turn this off in Settings > Send crash reports.

@@ -13,6 +13,9 @@ app with a shared Compose UI.
 - Timetable with day-to-day swiping
 - Home-screen attendance widget
 - Faculty profile and academic record view
+- Low-attendance alerts and update-available notifications (background checks)
+- Share attendance report and register as CSV
+- Optional fingerprint lock for the Profile tab
 - Light, dark, and AMOLED themes; 24-hour clock and motion options
 
 Widget refreshes use a single background job: taps during a pending/running refresh
@@ -32,6 +35,9 @@ Shelf registration was found in LinkedIn's widget manifest. This points to
 vendor catalogue inclusion as the missing step for Tracker; it is not implemented.
 The release component to submit is
 `com.vignan.tracker/com.vignan.tracker.AttendanceAppWidget`.
+
+Android only by design: the audience is VIIT students on Android.
+This project is under the MIT License (see `LICENSE`).
 
 ## Built with
 

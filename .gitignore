@@ -24,3 +24,7 @@ node_modules/
 *.keystore
 key.properties
 
+
+__pycache__/
+
+ANALYTICS.local.md
