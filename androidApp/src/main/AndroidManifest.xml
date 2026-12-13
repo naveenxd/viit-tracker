@@ -42,44 +42,22 @@
                 android:resource="@xml/file_paths" />
         </provider>
 
-        <!-- Attendance Widgets (Glance): three separate widgets. -->
-        <receiver
-            android:name=".AttendanceDetailedReceiver"
+        <service
+            android:name=".WidgetRefreshJob"
             android:exported="true"
-            android:label="@string/widget_detailed_title">
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+
+        <!-- Attendance Widget: single 4x2 widget, old layout, resizable. -->
+        <receiver
+            android:name=".AttendanceAppWidget"
+            android:exported="true"
+            android:label="@string/widget_title">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
-
             <meta-data
                 android:name="android.appwidget.provider"
-                android:resource="@xml/glance_widget_detailed_info" />
-        </receiver>
-
-        <receiver
-            android:name=".AttendanceMinimalReceiver"
-            android:exported="true"
-            android:label="@string/widget_minimal_title">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/glance_widget_minimal_info" />
-        </receiver>
-
-        <receiver
-            android:name=".AttendanceTodayReceiver"
-            android:exported="true"
-            android:label="@string/widget_today_title">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/glance_widget_today_info" />
+                android:resource="@xml/widget_attendance_info" />
         </receiver>
     </application>
 

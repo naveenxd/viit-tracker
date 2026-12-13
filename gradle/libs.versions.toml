@@ -20,11 +20,8 @@ kotlinx-serialization = "1.7.3"
 ktor = "2.3.12"
 material3 = "1.11.0-alpha07"
 security-crypto = "1.1.0-alpha06"
-androidx-glance = "1.2.0"
 
 [libraries]
-androidx-glance = { module = "androidx.glance:glance", version.ref = "androidx-glance" }
-androidx-glance-appwidget = { module = "androidx.glance:glance-appwidget", version.ref = "androidx-glance" }
 kotlin-test = { module = "org.jetbrains.kotlin:kotlin-test", version.ref = "kotlin" }
 kotlin-testJunit = { module = "org.jetbrains.kotlin:kotlin-test-junit", version.ref = "kotlin" }
 junit = { module = "junit:junit", version.ref = "junit" }

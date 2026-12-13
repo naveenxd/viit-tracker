@@ -3,11 +3,6 @@
     
     <!-- Widget strings -->
     <string name="widget_title">Attendance Tracker</string>
-    <string name="widget_detailed_title">Attendance — Detailed</string>
-    <string name="widget_minimal_title">Attendance — Minimal</string>
-    <string name="widget_today_title">Attendance — Today</string>
-    <string name="widget_minimal_description">Attendance percentage and classes attended — tap to refresh</string>
-    <string name="widget_today_description">Today\'s subject status — tap to refresh</string>
     <string name="widget_description">Attendance percentage, skippable periods, and today\'s subject status — tap to refresh</string>
     <string name="widget_refresh_action">Refresh attendance</string>
 

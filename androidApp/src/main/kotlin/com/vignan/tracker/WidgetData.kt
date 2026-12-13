@@ -2,8 +2,7 @@ package com.vignan.tracker
 
 import android.content.Context
 
-/** Snapshot loading shared by the Glance widget. Data model is copied from the
- *  old RemoteViews widget (WidgetUpdater) so behaviour and tests stay the same. */
+/** Snapshot loading shared by the home widgets. */
 internal enum class WidgetChipTone { SAFE, WARNING, DANGER, NEUTRAL }
 
 internal data class WidgetTodayChip(
@@ -28,7 +27,24 @@ internal data class WidgetTodayChip(
             present > 0 && absent > 0 -> WidgetChipTone.WARNING
             else -> WidgetChipTone.NEUTRAL
         }
+
+    val contentDescription: String
+        get() = buildString {
+            append(subject)
+            if (present > 0) append(", $present present")
+            if (absent > 0) append(", $absent absent")
+        }
 }
+
+/** Transient status-line confirmation shown in the widget after a tap-to-refresh. */
+internal data class WidgetFlash(val text: String, val ok: Boolean)
+
+/** Everything a tap-to-refresh produces: new snapshot, toast text, status-line text. */
+internal data class WidgetRefreshOutcome(
+    val data: WidgetData,
+    val toast: String,
+    val flash: WidgetFlash?
+)
 
 internal data class WidgetData(
     val studentName: String = "",

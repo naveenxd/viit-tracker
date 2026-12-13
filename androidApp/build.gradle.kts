@@ -94,8 +94,6 @@ dependencies {
 
     // Lifecycle & ViewModel for Compose
     implementation(libs.androidx.lifecycle.viewmodelCompose)
-    implementation(libs.androidx.glance)
-    implementation(libs.androidx.glance.appwidget)
 }
 
 android {
