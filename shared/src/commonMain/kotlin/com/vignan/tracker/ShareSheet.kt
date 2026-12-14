@@ -19,7 +19,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -67,6 +71,7 @@ internal fun ShareSheet(
     onDismiss: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
+    var generatingPdf by remember { mutableStateOf(false) }
     TrackerSheet(onDismiss = onDismiss) {
         Column(
             modifier = Modifier
@@ -97,12 +102,18 @@ internal fun ShareSheet(
             if (pdfLines.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(10.dp))
                 ShareOptionRow("PDF — as file", "$fileBase.pdf — printable report") {
-                    onDismiss()
+                    if (generatingPdf) return@ShareOptionRow
+                    generatingPdf = true
                     scope.launch {
-                        val pdfBytes = withContext(Dispatchers.Default) {
-                            attendancePdf(title, subtitle, pdfLines)
+                        try {
+                            val pdfBytes = withContext(Dispatchers.Default) {
+                                attendancePdf(title, subtitle, pdfLines)
+                            }
+                            shareBinaryFile(title, "$fileBase.pdf", "application/pdf", pdfBytes)
+                            onDismiss()
+                        } finally {
+                            generatingPdf = false
                         }
-                        shareBinaryFile(title, "$fileBase.pdf", "application/pdf", pdfBytes)
                     }
                 }
             }
