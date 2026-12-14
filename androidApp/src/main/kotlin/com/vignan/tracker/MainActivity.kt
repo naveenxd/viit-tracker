@@ -1,14 +1,10 @@
 package com.vignan.tracker
 
-import android.Manifest
-import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
-import androidx.activity.ComponentActivity
-import androidx.fragment.app.FragmentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.activity.result.contract.ActivityResultContracts
+import androidx.fragment.app.FragmentActivity
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.tooling.preview.Preview
 import com.vignan.tracker.analytics.AnalyticsPinger
@@ -16,14 +12,6 @@ import com.vignan.tracker.update.UpdateOverlay
 import com.vignan.tracker.update.WhatsNewOverlay
 
 class MainActivity : FragmentActivity() {
-
-    // Declared as a field so it is registered before onCreate runs
-    // (registerForActivityResult must not be called after STARTED).
-    private val notificationPermissionLauncher =
-        registerForActivityResult(ActivityResultContracts.RequestPermission()) { _ ->
-            // Grant or deny — either way the app works; a denial only means
-            // the widget's tap-to-refresh toast won't be shown by Android 13+.
-        }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // Set before super.onCreate() so any code path that touches the credential
@@ -33,6 +21,7 @@ class MainActivity : FragmentActivity() {
         setHostActivity(this)
         CrashReporter.install(applicationContext)
         PeriodicWorker.enqueue(applicationContext)
+        MorningDigestWorker.enqueue(applicationContext)
 
         // Synchronous, before the first frame: the saved theme and the device's
         // dark-mode flag decide what the very first composition paints, and the
@@ -48,8 +37,6 @@ class MainActivity : FragmentActivity() {
         super.onCreate(savedInstanceState)
         // Otherwise 3-button navigation gets a tinted scrim behind the bar.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) window.isNavigationBarContrastEnforced = false
-
-        requestToastPermissionIfNeeded()
 
         // Display-only channel label for Settings. Update behavior is chosen
         // at compile time by the github/play flavor, not by this string.
@@ -79,16 +66,16 @@ class MainActivity : FragmentActivity() {
     }
 
     /**
-     * Notifications are used for widget toasts, low-attendance alerts and
-     * update notices. Ask once, up front.
+     * Notifications are requested later, when the dashboard has data or the
+     * user turns an alert on — never as a cold-start permission prompt.
      */
-    private fun requestToastPermissionIfNeeded() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
-        val granted = checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) ==
-                PackageManager.PERMISSION_GRANTED
-        if (!granted) {
-            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+    override fun onDestroy() {
+        // A static Activity must not outlive its window (rotation destroys one
+        // instance while the process keeps running).
+        if (AppContextProvider.activity === this) {
+            setHostActivity(null)
         }
+        super.onDestroy()
     }
 }
 

@@ -6,7 +6,7 @@
     android:minResizeHeight="100dp"
     android:targetCellWidth="4"
     android:targetCellHeight="2"
-    android:updatePeriodMillis="3600000"
+    android:updatePeriodMillis="0"
     android:initialLayout="@layout/widget_attendance"
     android:resizeMode="horizontal|vertical"
     android:widgetCategory="home_screen"

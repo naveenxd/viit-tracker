@@ -104,8 +104,11 @@ fun DashboardScreen(
 ) {
     var selectedNavTab by remember { mutableStateOf(MainNavTab.HOME) }
     var profileUnlocked by remember { mutableStateOf(false) }
+    var askedNotificationPermission by remember { mutableStateOf(false) }
     LaunchedEffect(selectedNavTab) {
-        if (selectedNavTab == MainNavTab.PROFILE && AppSettings.biometricLockEnabled && biometricAvailable()) {
+        if (selectedNavTab == MainNavTab.PROFILE && AppSettings.biometricLockEnabled &&
+            !profileUnlocked && biometricAvailable()
+        ) {
             promptBiometric("Unlock Profile") { ok -> profileUnlocked = ok }
         } else if (selectedNavTab != MainNavTab.PROFILE) {
             profileUnlocked = false
@@ -128,6 +131,18 @@ fun DashboardScreen(
         ?: data?.overallPercentage
         ?: 0.0
     val hasData = data != null
+
+    // Ask once the dashboard has something useful on screen, not at cold start.
+    LaunchedEffect(liveResponse) {
+        if (!askedNotificationPermission && !AppSettings.notificationPromptShown &&
+            liveResponse != null &&
+            (AppSettings.attendanceAlertsEnabled || AppSettings.morningDigestEnabled)
+        ) {
+            askedNotificationPermission = true
+            AppSettings.markNotificationPromptShown()
+            requestNotificationPermission()
+        }
+    }
 
     Box(modifier = Modifier.fillMaxSize()) {
         // System back returns to the tab the gear was tapped from.
@@ -160,9 +175,11 @@ fun DashboardScreen(
                         onOpenSettings = { showSettings = true },
                         modifier = Modifier.fillMaxSize().statusBarsPadding()
                     )
-                } else if (tab == MainNavTab.PROFILE && AppSettings.biometricLockEnabled && biometricAvailable() && !profileUnlocked) {
+                } else if (tab == MainNavTab.PROFILE && AppSettings.biometricLockEnabled && !profileUnlocked) {
                     ProfileLockedScreen(
+                        biometricReady = biometricAvailable(),
                         onUnlock = { promptBiometric("Unlock Profile") { ok -> profileUnlocked = ok } },
+                        onOpenSettings = { showSettings = true },
                         modifier = Modifier.fillMaxSize().statusBarsPadding()
                     )
                 } else if (tab == MainNavTab.PROFILE) {
@@ -223,6 +240,16 @@ fun DashboardScreen(
                                         hasData = hasData,
                                         dataVersion = dataVersion
                                     )
+                                }
+
+                                if (hasData && isDisplayedDataStale(liveResponse?.scrapedAt)) {
+                                    item {
+                                        StaleDataBanner(
+                                            age = relativeFetchAge(liveResponse?.scrapedAt),
+                                            isRefreshing = isRefreshing,
+                                            onRefresh = onFetchClick
+                                        )
+                                    }
                                 }
 
                                 item {
@@ -885,6 +912,49 @@ private fun formatResponseTime(ms: Long): String {
     return "$seconds.${millis.toString().padStart(3, '0')} sec"
 }
 
+/**
+ * The dashboard keeps showing the last snapshot when a refresh fails, so it
+ * must say when that snapshot is old instead of presenting it as current.
+ * Tapping retries; while a refresh is running the banner just reports it.
+ */
+@Composable
+private fun StaleDataBanner(age: String, isRefreshing: Boolean, onRefresh: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(TrackerColors.WarningAmberSubtle)
+            .border(1.dp, TrackerColors.WarningAmber.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
+            .pressClickable(enabled = !isRefreshing) { onRefresh() }
+            .padding(horizontal = 14.dp, vertical = 11.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = "!",
+            color = TrackerColors.WarningAmber,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Black,
+            fontFamily = FontFamily.Monospace
+        )
+        Spacer(modifier = Modifier.width(10.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = "Showing cached attendance",
+                color = TrackerColors.TextPrimary,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                fontFamily = FontFamily.SansSerif
+            )
+            Text(
+                text = if (isRefreshing) "Updating…" else "Updated $age · tap to refresh",
+                color = TrackerColors.TextMuted,
+                fontSize = 11.sp,
+                fontFamily = FontFamily.Monospace
+            )
+        }
+    }
+}
+
 /** Time-of-day greeting for the home header. */
 private fun timeGreeting(): String {
     val hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
@@ -903,22 +973,48 @@ private fun displayName(raw: String): String =
         .ifBlank { "Student" }
 
 /**
- * ISO scrapedAt → local, compact, human ("21 Sep, 10:12 pm"). Epoch-0 dates
- * (1970) from upstream clock glitches render as "—" instead of lying.
+ * ISO scrapedAt → epoch millis. Epoch-0 dates (1970) from upstream clock
+ * glitches return null instead of lying about freshness.
  */
-internal fun formatFetchedAt(scrapedAt: String?): String {
-    if (scrapedAt.isNullOrBlank()) return "—"
+internal fun parseScrapedAtMillis(scrapedAt: String?): Long? {
+    if (scrapedAt.isNullOrBlank()) return null
     val parsed = runCatching {
         val format = java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", java.util.Locale.US)
         // scrapedAt is UTC (trailing 'Z') — parse as UTC, then render local below,
         // otherwise the UTC wall-clock leaks through as if it were local time.
         format.timeZone = java.util.TimeZone.getTimeZone("UTC")
         format.isLenient = false
-        format.parse(scrapedAt.trim().substringBefore('.')) ?: return "—"
-    }.getOrNull() ?: return "—"
+        format.parse(scrapedAt.trim().substringBefore('.')) ?: return null
+    }.getOrNull() ?: return null
+    return parsed.time.takeIf { it >= 10_000L }
+}
 
-    val cal = java.util.Calendar.getInstance().apply { timeInMillis = parsed.time }
-    if (cal.timeInMillis < 10_000L) return "—" // 1970 sentinel → invalid
+/** True when the displayed payload is older than [ATTENDANCE_STALE_AFTER_MS]. */
+internal fun isDisplayedDataStale(scrapedAt: String?, now: Long = System.currentTimeMillis()): Boolean {
+    val fetchedAt = parseScrapedAtMillis(scrapedAt) ?: return false
+    return now - fetchedAt > ATTENDANCE_STALE_AFTER_MS
+}
+
+/** "just now", "12m ago", "3h ago", "2d ago" for the stale-data banner. */
+internal fun relativeFetchAge(scrapedAt: String?, now: Long = System.currentTimeMillis()): String {
+    val fetchedAt = parseScrapedAtMillis(scrapedAt) ?: return "unknown"
+    val age = (now - fetchedAt).coerceAtLeast(0L)
+    val minutes = age / 60_000L
+    return when {
+        minutes < 1 -> "just now"
+        minutes < 60 -> "${minutes}m ago"
+        minutes < 24 * 60 -> "${minutes / 60}h ago"
+        else -> "${minutes / (24 * 60)}d ago"
+    }
+}
+
+/**
+ * ISO scrapedAt → local, compact, human ("21 Sep, 10:12 pm"). Epoch-0 dates
+ * (1970) from upstream clock glitches render as "—" instead of lying.
+ */
+internal fun formatFetchedAt(scrapedAt: String?): String {
+    val parsedAt = parseScrapedAtMillis(scrapedAt) ?: return "—"
+    val cal = java.util.Calendar.getInstance().apply { timeInMillis = parsedAt }
 
     val month = java.text.SimpleDateFormat("MMM", java.util.Locale.US)
         .format(cal.time).uppercase(java.util.Locale.US)

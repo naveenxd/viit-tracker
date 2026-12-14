@@ -16,6 +16,7 @@ object AppContextProvider {
 class AndroidCredentialStore(private val contextProvider: () -> Context?) : CredentialStore {
     private var inMemoryCreds: StoredCredentials? = null
     private var inMemoryCache: String? = null
+    private var inMemoryCacheFetchedAt: Long? = null
     private var inMemoryTargetPct: Double? = null
     private val inMemoryResponses = mutableMapOf<String, String>()
 
@@ -104,6 +105,7 @@ class AndroidCredentialStore(private val contextProvider: () -> Context?) : Cred
         synchronized(this@AndroidCredentialStore) {
             inMemoryCreds = null
             inMemoryCache = null
+            inMemoryCacheFetchedAt = null
             inMemoryTargetPct = null
             inMemoryResponses.clear()
             contextProvider()?.let { deleteLegacyPlaintextFallback(it) }
@@ -119,13 +121,26 @@ class AndroidCredentialStore(private val contextProvider: () -> Context?) : Cred
         }
     }
 
-    override suspend fun saveCachedAttendance(json: String): Unit = withContext(Dispatchers.IO) {
+    override suspend fun getCachedAttendanceFetchedAt(): Long? = withContext(Dispatchers.IO) {
         synchronized(this@AndroidCredentialStore) {
-            inMemoryCache = json
-            val prefs = getPrefs() ?: return@synchronized
-            prefs.edit().putString("cached_attendance_json", json).apply()
+            val prefs = getPrefs() ?: return@synchronized inMemoryCacheFetchedAt
+            return@synchronized prefs.getLong("cached_attendance_at", 0L)
+                .takeIf { it > 0L } ?: inMemoryCacheFetchedAt
         }
     }
+
+    override suspend fun saveCachedAttendance(json: String, fetchedAt: Long): Unit =
+        withContext(Dispatchers.IO) {
+            synchronized(this@AndroidCredentialStore) {
+                inMemoryCache = json
+                inMemoryCacheFetchedAt = fetchedAt
+                val prefs = getPrefs() ?: return@synchronized
+                prefs.edit()
+                    .putString("cached_attendance_json", json)
+                    .putLong("cached_attendance_at", fetchedAt)
+                    .apply()
+            }
+        }
 
     override suspend fun getCachedResponse(key: String): String? = withContext(Dispatchers.IO) {
         synchronized(this@AndroidCredentialStore) {
@@ -271,6 +286,70 @@ override suspend fun getMotionEnabled(): Boolean? = withContext(Dispatchers.IO) 
     override fun peekProfileStyle(): String? =
         contextProvider()?.getSharedPreferences(UI_PREFS, Context.MODE_PRIVATE)
             ?.getString("profile_style", null)
+
+    override suspend fun getWidgetLayout(): String? = withContext(Dispatchers.IO) {
+        peekWidgetLayout()
+    }
+
+    override fun peekWidgetLayout(): String? =
+        contextProvider()?.getSharedPreferences(UI_PREFS, Context.MODE_PRIVATE)
+            ?.getString("widget_layout", null)
+
+    override suspend fun saveWidgetLayout(id: String): Unit = withContext(Dispatchers.IO) {
+        contextProvider()?.getSharedPreferences(UI_PREFS, Context.MODE_PRIVATE)
+            ?.edit()?.putString("widget_layout", id)?.apply()
+    }
+
+    override suspend fun getAttendanceAlertsEnabled(): Boolean? = withContext(Dispatchers.IO) {
+        uiPrefs()?.let { prefs ->
+            if (prefs.contains("attendance_alerts")) prefs.getBoolean("attendance_alerts", true) else null
+        }
+    }
+
+    override suspend fun saveAttendanceAlertsEnabled(enabled: Boolean): Unit =
+        withContext(Dispatchers.IO) {
+            uiPrefs()?.edit()?.putBoolean("attendance_alerts", enabled)?.apply()
+        }
+
+    override suspend fun getMorningDigestEnabled(): Boolean? = withContext(Dispatchers.IO) {
+        uiPrefs()?.let { prefs ->
+            if (prefs.contains("morning_digest")) prefs.getBoolean("morning_digest", false) else null
+        }
+    }
+
+    override suspend fun saveMorningDigestEnabled(enabled: Boolean): Unit =
+        withContext(Dispatchers.IO) {
+            uiPrefs()?.edit()?.putBoolean("morning_digest", enabled)?.apply()
+        }
+
+    override suspend fun getUpdateNotificationsEnabled(): Boolean? = withContext(Dispatchers.IO) {
+        uiPrefs()?.let { prefs ->
+            if (prefs.contains("update_notifications")) {
+                prefs.getBoolean("update_notifications", true)
+            } else null
+        }
+    }
+
+    override suspend fun saveUpdateNotificationsEnabled(enabled: Boolean): Unit =
+        withContext(Dispatchers.IO) {
+            uiPrefs()?.edit()?.putBoolean("update_notifications", enabled)?.apply()
+        }
+
+    override suspend fun getNotificationPromptShown(): Boolean? = withContext(Dispatchers.IO) {
+        uiPrefs()?.let { prefs ->
+            if (prefs.contains("notification_prompt_shown")) {
+                prefs.getBoolean("notification_prompt_shown", false)
+            } else null
+        }
+    }
+
+    override suspend fun saveNotificationPromptShown(shown: Boolean): Unit =
+        withContext(Dispatchers.IO) {
+            uiPrefs()?.edit()?.putBoolean("notification_prompt_shown", shown)?.apply()
+        }
+
+    private fun uiPrefs() = contextProvider()
+        ?.getSharedPreferences(UI_PREFS, Context.MODE_PRIVATE)
 
 override suspend fun getSundayClassesEnabled(): Boolean? = withContext(Dispatchers.IO) {
         val ui = contextProvider()?.getSharedPreferences(UI_PREFS, Context.MODE_PRIVATE)

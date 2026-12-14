@@ -15,7 +15,9 @@ interface CredentialSection {
 
 interface CacheSection {
     suspend fun getCachedAttendance(): String?
-    suspend fun saveCachedAttendance(json: String)
+    /** Local wall-clock time the cached snapshot was published (0 when unknown). */
+    suspend fun getCachedAttendanceFetchedAt(): Long?
+    suspend fun saveCachedAttendance(json: String, fetchedAt: Long)
     suspend fun getCachedResponse(key: String): String?
     suspend fun saveCachedResponse(key: String, json: String)
 }
@@ -39,6 +41,20 @@ interface SettingsSection {
     suspend fun saveSundayClassesEnabled(enabled: Boolean)
     suspend fun getProfileStyle(): String?
     suspend fun saveProfileStyle(id: String)
+    /** Global widget preset (full / standard / minimal). */
+    suspend fun getWidgetLayout(): String?
+    suspend fun saveWidgetLayout(id: String)
+    /** Synchronous read for the widget renderer, which cannot suspend. */
+    fun peekWidgetLayout(): String?
+    suspend fun getAttendanceAlertsEnabled(): Boolean?
+    suspend fun saveAttendanceAlertsEnabled(enabled: Boolean)
+    suspend fun getMorningDigestEnabled(): Boolean?
+    suspend fun saveMorningDigestEnabled(enabled: Boolean)
+    suspend fun getUpdateNotificationsEnabled(): Boolean?
+    suspend fun saveUpdateNotificationsEnabled(enabled: Boolean)
+    /** True once the app asked for notification permission, so it never nags. */
+    suspend fun getNotificationPromptShown(): Boolean?
+    suspend fun saveNotificationPromptShown(shown: Boolean)
     fun peekProfileStyle(): String?
     fun peekThemeMode(): String?
     fun peekAmoledDark(): Boolean?

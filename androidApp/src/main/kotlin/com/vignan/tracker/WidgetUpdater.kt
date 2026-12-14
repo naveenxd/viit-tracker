@@ -79,7 +79,7 @@ object WidgetUpdater {
                 if (entry == null || entry.source == AttendanceSnapshotSource.WIDGET) {
                     return@collect
                 }
-                renderAll(context, WidgetData.from(entry.response))
+                renderAll(context, WidgetData.from(entry.response, entry.fetchedAt))
             }
         }
 
@@ -103,7 +103,7 @@ object WidgetUpdater {
         val outcome = result.fold(
             onSuccess = { resp ->
                 WidgetRefreshOutcome(
-                    data = WidgetData.from(resp),
+                    data = WidgetData.from(resp, System.currentTimeMillis()),
                     toast = "Attendance updated",
                     flash = WidgetFlash("updated ✓", ok = true)
                 )
@@ -162,8 +162,8 @@ object WidgetUpdater {
         val repository = AttendanceRepository()
         val creds = repository.getStoredCredentials() ?: return null
         if (!repository.isSessionValid(creds, System.currentTimeMillis())) return null
-        val cached = repository.getCachedAttendanceResponse() ?: return null
-        return WidgetData.from(cached)
+        val snapshot = AttendanceCache.load() ?: return null
+        return WidgetData.from(snapshot.response, snapshot.fetchedAt)
     }
 
     // ---------------------------------------------------------------- rendering
@@ -183,6 +183,7 @@ object WidgetUpdater {
     ): Int {
         val seq = renderSeq.incrementAndGet()
         val manager = AppWidgetManager.getInstance(context)
+        val layout = WidgetLayout.fromId(getCredentialStore().peekWidgetLayout())
 
         run {
             val ids = manager.getAppWidgetIds(
@@ -196,8 +197,9 @@ object WidgetUpdater {
                         R.id.widget_container,
                         if (refreshing) null else refreshPendingIntent(context, AttendanceAppWidget::class.java)
                     )
-                    bindData(context, views, if (refreshing) data.asSyncing() else data, flash)
-                    bindSize(context, views, width, height)
+                    val shown = if (refreshing) data.asSyncing() else data
+                    bindData(context, views, shown, flash)
+                    bindSize(context, views, width, height, layout, shown.isStale())
                     if (refreshing) views.setContentDescription(R.id.widget_container, "Updating attendance. Please wait.")
                     return views
                 }
@@ -223,18 +225,28 @@ object WidgetUpdater {
     }
 
     /** Use each host's actual space, including Shelf and orientation-specific sizes. */
-    private fun bindSize(context: Context, views: RemoteViews, width: Int, height: Int) {
+    private fun bindSize(
+        context: Context,
+        views: RemoteViews,
+        width: Int,
+        height: Int,
+        layout: WidgetLayout,
+        isStale: Boolean
+    ) {
         val size = WidgetLayoutSize(width.coerceAtLeast(1), height.coerceAtLeast(1), context.resources.configuration.fontScale)
+        val showCaptions = size.showCaptions && layout != WidgetLayout.MINIMAL
+        val showToday = size.showToday && layout != WidgetLayout.MINIMAL
+        val showDetails = size.showDetails && (layout == WidgetLayout.FULL || isStale)
         val density = context.resources.displayMetrics.density
-        val padding = (if (size.showToday) 12 else 8) * density
+        val padding = (if (showToday) 12 else 8) * density
         views.setViewPadding(R.id.widget_container, (12 * density).toInt(), padding.toInt(), (12 * density).toInt(), padding.toInt())
-        views.setViewVisibility(R.id.widget_classes_group, if (size.showClasses) View.VISIBLE else View.GONE)
-        views.setViewVisibility(R.id.widget_attendance_caption, if (size.showCaptions) View.VISIBLE else View.GONE)
-        views.setViewVisibility(R.id.widget_classes_caption, if (size.showCaptions) View.VISIBLE else View.GONE)
-        views.setViewVisibility(R.id.widget_progress_row, if (size.showCaptions) View.VISIBLE else View.GONE)
-        views.setViewVisibility(R.id.widget_today_row, if (size.showToday) View.VISIBLE else View.GONE)
-        views.setViewVisibility(R.id.widget_roll_number, if (size.showDetails) View.VISIBLE else View.GONE)
-        views.setViewVisibility(R.id.widget_status_detail, if (size.showDetails) View.VISIBLE else View.GONE)
+        views.setViewVisibility(R.id.widget_classes_group, if (size.showClasses && layout != WidgetLayout.MINIMAL) View.VISIBLE else View.GONE)
+        views.setViewVisibility(R.id.widget_attendance_caption, if (showCaptions) View.VISIBLE else View.GONE)
+        views.setViewVisibility(R.id.widget_classes_caption, if (showCaptions) View.VISIBLE else View.GONE)
+        views.setViewVisibility(R.id.widget_progress_row, if (showCaptions) View.VISIBLE else View.GONE)
+        views.setViewVisibility(R.id.widget_today_row, if (showToday) View.VISIBLE else View.GONE)
+        views.setViewVisibility(R.id.widget_roll_number, if (showDetails) View.VISIBLE else View.GONE)
+        views.setViewVisibility(R.id.widget_status_detail, if (showDetails) View.VISIBLE else View.GONE)
         views.setTextViewTextSize(R.id.widget_percentage, TypedValue.COMPLEX_UNIT_SP, size.percentageSize)
         views.setTextViewTextSize(R.id.widget_percentage_fraction, TypedValue.COMPLEX_UNIT_SP, size.percentageSize / 2)
     }
@@ -451,6 +463,7 @@ object WidgetUpdater {
     private fun statusDetail(data: WidgetData, hasSnapshot: Boolean): String {
         if (data.isSyncing) return if (hasSnapshot) "updating…" else "connecting…"
         if (!hasSnapshot) return "no classes yet"
+        if (data.isStale()) return "cached ${shortAge(data.fetchedAt)}"
 
         if (data.overallPercentage >= data.targetPct && data.safeSkipPeriods > 0) {
             return "${data.safeSkipPeriods} period${if (data.safeSkipPeriods == 1) "" else "s"} to skip"
@@ -461,6 +474,18 @@ object WidgetUpdater {
         }
         if (data.overallPercentage >= data.targetPct) return "no skips left"
         return "below target"
+    }
+
+    private fun shortAge(fetchedAt: Long): String {
+        if (fetchedAt <= 0L) return "data"
+        val age = (System.currentTimeMillis() - fetchedAt).coerceAtLeast(0L)
+        val minutes = age / 60_000L
+        return when {
+            minutes < 1 -> "now"
+            minutes < 60 -> "${minutes}m ago"
+            minutes < 24 * 60 -> "${minutes / 60}h ago"
+            else -> "${minutes / (24 * 60)}d ago"
+        }
     }
 
     private fun chipColorRes(tone: WidgetChipTone): Int = when (tone) {

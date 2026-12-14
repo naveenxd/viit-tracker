@@ -33,6 +33,7 @@ class AttendanceAppWidget : AppWidgetProvider() {
         when (intent.action) {
             AppWidgetManager.ACTION_APPWIDGET_UPDATE -> WidgetRefreshJob.enqueue(context, fromTap = false)
             WidgetUpdater.ACTION_REFRESH -> WidgetRefreshJob.enqueue(context, fromTap = true)
+            WIDGET_SETTINGS_CHANGED_ACTION -> WidgetUpdater.updateAll(context)
         }
     }
 

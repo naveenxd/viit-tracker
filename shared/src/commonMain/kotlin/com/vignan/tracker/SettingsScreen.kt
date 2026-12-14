@@ -266,6 +266,43 @@ fun SettingsScreen(
 
         Spacer(modifier = Modifier.height(12.dp))
 
+        // ------------------------------------------------------ notifications
+        SettingsSection(title = "NOTIFICATIONS") {
+            SettingsToggleRow(
+                label = "Attendance alerts",
+                detail = "Tell me when my attendance drops below target",
+                checked = AppSettings.attendanceAlertsEnabled,
+                onCheckedChange = { enabled ->
+                    if (enabled) requestNotificationPermission()
+                    scope.launch { AppSettings.setAttendanceAlertsEnabled(enabled) }
+                }
+            )
+            SettingsDivider()
+            SettingsToggleRow(
+                label = "Morning digest",
+                detail = "Today's timetable and attendance at 8:00 am",
+                checked = AppSettings.morningDigestEnabled,
+                onCheckedChange = { enabled ->
+                    if (enabled) requestNotificationPermission()
+                    scope.launch { AppSettings.setMorningDigestEnabled(enabled) }
+                }
+            )
+            if (AppDistribution.label == "APK") {
+                SettingsDivider()
+                SettingsToggleRow(
+                    label = "Update notices",
+                    detail = "A notification when a new GitHub APK is ready",
+                    checked = AppSettings.updateNotificationsEnabled,
+                    onCheckedChange = { enabled ->
+                        if (enabled) requestNotificationPermission()
+                        scope.launch { AppSettings.setUpdateNotificationsEnabled(enabled) }
+                    }
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+
         // --------------------------------------------------------- register
         SettingsSection(title = "REGISTER") {
             SettingsToggleRow(
@@ -285,11 +322,18 @@ fun SettingsScreen(
         SettingsSection(title = "MORE") {
             SettingsToggleRow(
                 label = "Profile fingerprint lock",
-                detail = if (biometricAvailable()) "Ask before opening Profile" else "No fingerprint set up on this device",
+                detail = when {
+                    biometricAvailable() -> "Ask before opening Profile"
+                    AppSettings.biometricLockEnabled -> "Fingerprint removed — lock stays closed until re-enabled"
+                    else -> "No fingerprint set up on this device"
+                },
                 checked = AppSettings.biometricLockEnabled,
                 onCheckedChange = { enabled ->
                     scope.launch { AppSettings.setBiometricLockEnabled(enabled) }
-                }
+                },
+                // Allow turning an existing lock off, but never turn it on when
+                // there is no enrolled biometric to satisfy it.
+                enabled = biometricAvailable() || AppSettings.biometricLockEnabled
             )
             SettingsDivider()
             SettingsToggleRow(
@@ -301,7 +345,15 @@ fun SettingsScreen(
                 }
             )
             SettingsDivider()
-            SettingsSoonRow(label = "Widget layout", detail = "Choose what the home-screen widget shows")
+            WidgetLayoutRow(
+                selected = AppSettings.widgetLayout,
+                onSelect = { layout ->
+                    scope.launch {
+                        AppSettings.setWidgetLayout(layout)
+                        refreshWidgets()
+                    }
+                }
+            )
         }
 
         Spacer(modifier = Modifier.height(12.dp))
@@ -560,11 +612,13 @@ private fun SettingsToggleRow(
     label: String,
     detail: String,
     checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit
+    onCheckedChange: (Boolean) -> Unit,
+    enabled: Boolean = true
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .alpha(if (enabled) 1f else 0.5f)
             .padding(start = 16.dp, end = 10.dp, top = 8.dp, bottom = 8.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
@@ -590,6 +644,7 @@ private fun SettingsToggleRow(
         Switch(
             checked = checked,
             onCheckedChange = onCheckedChange,
+            enabled = enabled,
             colors = trackerSwitchColors()
         )
     }
@@ -731,50 +786,80 @@ private fun TargetAttendanceRow(
     }
 }
 
-/** A row that exists to say "not yet" — visibly inert, never tappable. */
+/** Widget detail preset: a row plus three compact choices. */
 @Composable
-private fun SettingsSoonRow(label: String, detail: String) {
-    Row(
+private fun WidgetLayoutRow(selected: WidgetLayout, onSelect: (WidgetLayout) -> Unit) {
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .alpha(0.45f)
-            .padding(horizontal = 16.dp, vertical = 15.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
+            .padding(horizontal = 16.dp, vertical = 12.dp)
     ) {
-        Column(modifier = Modifier.weight(1f)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "Widget layout",
+                    color = TrackerColors.TextPrimary,
+                    fontSize = 14.sp,
+                    fontFamily = FontFamily.SansSerif
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = selected.detail,
+                    color = TrackerColors.TextSubtle,
+                    fontSize = 11.sp,
+                    fontFamily = FontFamily.Monospace
+                )
+            }
+            Spacer(modifier = Modifier.width(12.dp))
             Text(
-                text = label,
+                text = selected.label.uppercase(),
                 color = TrackerColors.TextPrimary,
-                fontSize = 14.sp,
-                fontFamily = FontFamily.SansSerif
-            )
-            Spacer(modifier = Modifier.height(2.dp))
-            Text(
-                text = detail,
-                color = TrackerColors.TextSubtle,
                 fontSize = 11.sp,
-                fontFamily = FontFamily.SansSerif
+                fontWeight = FontWeight.SemiBold,
+                fontFamily = FontFamily.Monospace
             )
         }
 
-        Spacer(modifier = Modifier.width(12.dp))
+        Spacer(modifier = Modifier.height(10.dp))
 
-        Box(
-            modifier = Modifier
-                .clip(RoundedCornerShape(4.dp))
-                .background(TrackerColors.SurfaceElevated)
-                .border(1.dp, TrackerColors.HairlineBorderLight, RoundedCornerShape(4.dp))
-                .padding(horizontal = 6.dp, vertical = 2.dp)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            Text(
-                text = "SOON",
-                color = TrackerColors.TextMuted,
-                fontSize = 9.sp,
-                fontWeight = FontWeight.Bold,
-                fontFamily = FontFamily.Monospace,
-                letterSpacing = 0.6.sp
-            )
+            WidgetLayout.entries.forEach { layout ->
+                val active = layout == selected
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(34.dp)
+                        .clip(RoundedCornerShape(7.dp))
+                        .background(
+                            if (active) TrackerColors.PrimaryWhite
+                            else TrackerColors.SurfaceElevated
+                        )
+                        .border(
+                            1.dp,
+                            if (active) TrackerColors.PrimaryWhite
+                            else TrackerColors.HairlineBorderLight,
+                            RoundedCornerShape(7.dp)
+                        )
+                        .pressClickable { onSelect(layout) },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = layout.label.uppercase(),
+                        color = if (active) TrackerColors.PureBlack
+                        else TrackerColors.TextSecondary,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = FontFamily.Monospace
+                    )
+                }
+            }
         }
     }
 }

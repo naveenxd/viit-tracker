@@ -56,6 +56,26 @@ object AppSettings {
     var registerTotalsPinned by mutableStateOf(false)
         private set
 
+    /** Detail preset for the home-screen widget. */
+    var widgetLayout by mutableStateOf(WidgetLayout.FULL)
+        private set
+
+    /** Low-attendance background alerts. On to preserve the existing behaviour. */
+    var attendanceAlertsEnabled by mutableStateOf(true)
+        private set
+
+    /** One quiet notification each morning with today's timetable. Opt-in. */
+    var morningDigestEnabled by mutableStateOf(false)
+        private set
+
+    /** GitHub APK update notices. Play builds update through Play instead. */
+    var updateNotificationsEnabled by mutableStateOf(true)
+        private set
+
+    /** True once the app has shown the system notification prompt. */
+    var notificationPromptShown by mutableStateOf(false)
+        private set
+
     /**
      * Whether interface motion runs.
      *
@@ -97,7 +117,12 @@ object AppSettings {
         store.getMotionEnabled()?.let { motionEnabled = it }
         store.getSundayClassesEnabled()?.let { sundayClassesEnabled = it }
         store.getProfileStyle()?.let { profileStyle = ProfileStyle.fromId(it) }
+        store.getWidgetLayout()?.let { widgetLayout = WidgetLayout.fromId(it) }
         store.getTargetPct()?.let { targetPct = normalizeTargetPct(it) }
+        attendanceAlertsEnabled = store.getAttendanceAlertsEnabled() ?: true
+        morningDigestEnabled = store.getMorningDigestEnabled() ?: false
+        updateNotificationsEnabled = store.getUpdateNotificationsEnabled() ?: true
+        notificationPromptShown = store.getNotificationPromptShown() ?: false
         // Only overwrite when something was actually saved: primeThemeMode may
         // already have restored the values, and the async read must not undo
         // them on the way up.
@@ -132,6 +157,40 @@ object AppSettings {
     suspend fun setProfileStyle(style: ProfileStyle, store: CredentialStore = getCredentialStore()) {
         profileStyle = style
         store.saveProfileStyle(style.id)
+    }
+
+    suspend fun setWidgetLayout(layout: WidgetLayout, store: CredentialStore = getCredentialStore()) {
+        widgetLayout = layout
+        store.saveWidgetLayout(layout.id)
+    }
+
+    suspend fun setAttendanceAlertsEnabled(
+        enabled: Boolean,
+        store: CredentialStore = getCredentialStore()
+    ) {
+        attendanceAlertsEnabled = enabled
+        store.saveAttendanceAlertsEnabled(enabled)
+    }
+
+    suspend fun setMorningDigestEnabled(
+        enabled: Boolean,
+        store: CredentialStore = getCredentialStore()
+    ) {
+        morningDigestEnabled = enabled
+        store.saveMorningDigestEnabled(enabled)
+    }
+
+    suspend fun setUpdateNotificationsEnabled(
+        enabled: Boolean,
+        store: CredentialStore = getCredentialStore()
+    ) {
+        updateNotificationsEnabled = enabled
+        store.saveUpdateNotificationsEnabled(enabled)
+    }
+
+    suspend fun markNotificationPromptShown(store: CredentialStore = getCredentialStore()) {
+        notificationPromptShown = true
+        store.saveNotificationPromptShown(true)
     }
 
     suspend fun setMotionEnabled(enabled: Boolean, store: CredentialStore = getCredentialStore()) {

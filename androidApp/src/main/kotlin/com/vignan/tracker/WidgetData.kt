@@ -58,20 +58,30 @@ internal data class WidgetData(
     val todayChips: List<WidgetTodayChip> = emptyList(),
     val todayNoClasses: Boolean = false,
     val todayNoRecords: Boolean = false,
-    val isSyncing: Boolean = false
+    val isSyncing: Boolean = false,
+    /** Local time the payload was fetched; 0 when restored from an old cache. */
+    val fetchedAt: Long = 0L
 ) {
     fun asSyncing(): WidgetData = copy(isSyncing = true)
+
+    fun isStale(now: Long = System.currentTimeMillis()): Boolean =
+        fetchedAt <= 0L || now - fetchedAt > ATTENDANCE_STALE_AFTER_MS
 
     companion object {
         fun syncing() = WidgetData(isSyncing = true)
 
-        fun from(response: LiveAttendanceResponse): WidgetData {
+        fun from(
+            response: LiveAttendanceResponse,
+            fetchedAt: Long = System.currentTimeMillis()
+        ): WidgetData {
             val skips = response.intelligence.safeSkips
             val aggregate = response.profile.aggregate
             val nowMs = System.currentTimeMillis()
             val entries = response.attendance.today
+            // Only a row whose date actually resolves to today may be labelled
+            // as today. The old fallback grabbed the last undated row and could
+            // show an arbitrary historical day as current.
             val todayEntry = entries.firstOrNull { isSameCalendarDay(it.date, nowMs) }
-                ?: entries.lastOrNull { parseLooseDate(it.date) == null }
             val chips = todayEntry?.badges.orEmpty().map { badge ->
                 val run = badge.status.uppercase().replace(" ", "")
                 WidgetTodayChip(
@@ -93,7 +103,8 @@ internal data class WidgetData(
                 classesNeededToRecover = skips.classesNeededToRecover,
                 todayChips = chips,
                 todayNoClasses = todayEntry == null,
-                todayNoRecords = todayEntry != null && todayEntry.badges.isEmpty()
+                todayNoRecords = todayEntry != null && todayEntry.badges.isEmpty(),
+                fetchedAt = fetchedAt
             )
         }
 
@@ -105,45 +116,57 @@ internal data class WidgetData(
                 .ifBlank { "SUB" }
 
         private fun isSameCalendarDay(raw: String?, nowMs: Long): Boolean {
-            val epoch = parseLooseDate(raw) ?: return false
+            val epoch = parseLooseDate(raw, nowMs) ?: return false
             val cal = java.util.Calendar.getInstance().apply { timeInMillis = epoch }
             val now = java.util.Calendar.getInstance().apply { timeInMillis = nowMs }
             return cal.get(java.util.Calendar.YEAR) == now.get(java.util.Calendar.YEAR) &&
                     cal.get(java.util.Calendar.DAY_OF_YEAR) == now.get(java.util.Calendar.DAY_OF_YEAR)
         }
+    }
+}
 
-        private fun parseLooseDate(raw: String?): Long? {
-            if (raw.isNullOrBlank()) return null
-            val cleaned = raw.trim().uppercase()
-            if (cleaned.length == 5 && cleaned[2] == '/') {
-                val dd = cleaned.substring(0, 2).toIntOrNull()
-                val mm = cleaned.substring(3, 5).toIntOrNull()
-                if (dd != null && mm != null && dd in 1..31 && mm in 1..12) {
-                    val cal = java.util.Calendar.getInstance()
-                    cal.set(java.util.Calendar.MONTH, mm - 1)
-                    cal.set(java.util.Calendar.DAY_OF_MONTH, dd)
-                    return cal.timeInMillis
-                }
-            }
-            val patterns = listOf(
-                "yyyy-MM-dd'T'HH:mm:ss",
-                "yyyy-MM-dd HH:mm:ss",
-                "yyyy-MM-dd",
-                "dd/MM/yyyy, hh:mm:ss a",
-                "dd/MM/yyyy, hh:mm a",
-                "dd/MM/yyyy"
-            )
-            for (pattern in patterns) {
-                val parsed = runCatching {
-                    val format = java.text.SimpleDateFormat(pattern, java.util.Locale.US)
-                    format.isLenient = false
-                    format.parse(cleaned)
-                }.getOrNull()
-                if (parsed != null) return parsed.time
-            }
-            return null
+/**
+ * Best-effort parse of the date shapes the portal sends. [nowMs] supplies the
+ * year for the bare `dd/MM` form, so a December cache is not re-read as this
+ * year's January when the process restarts in January.
+ */
+internal fun parseLooseDate(
+    raw: String?,
+    nowMs: Long = System.currentTimeMillis()
+): Long? {
+    if (raw.isNullOrBlank()) return null
+    val cleaned = raw.trim().uppercase()
+    if (cleaned.length == 5 && cleaned[2] == '/') {
+        val dd = cleaned.substring(0, 2).toIntOrNull()
+        val mm = cleaned.substring(3, 5).toIntOrNull()
+        if (dd != null && mm != null && dd in 1..31 && mm in 1..12) {
+            val cal = java.util.Calendar.getInstance().apply { timeInMillis = nowMs }
+            cal.set(java.util.Calendar.MONTH, mm - 1)
+            cal.set(java.util.Calendar.DAY_OF_MONTH, dd)
+            cal.set(java.util.Calendar.HOUR_OF_DAY, 0)
+            cal.set(java.util.Calendar.MINUTE, 0)
+            cal.set(java.util.Calendar.SECOND, 0)
+            cal.set(java.util.Calendar.MILLISECOND, 0)
+            return cal.timeInMillis
         }
     }
+    val patterns = listOf(
+        "yyyy-MM-dd'T'HH:mm:ss",
+        "yyyy-MM-dd HH:mm:ss",
+        "yyyy-MM-dd",
+        "dd/MM/yyyy, hh:mm:ss a",
+        "dd/MM/yyyy, hh:mm a",
+        "dd/MM/yyyy"
+    )
+    for (pattern in patterns) {
+        val parsed = runCatching {
+            val format = java.text.SimpleDateFormat(pattern, java.util.Locale.US)
+            format.isLenient = false
+            format.parse(cleaned)
+        }.getOrNull()
+        if (parsed != null) return parsed.time
+    }
+    return null
 }
 
 internal object WidgetDataLoader {
@@ -151,7 +174,7 @@ internal object WidgetDataLoader {
         val repository = AttendanceRepository()
         val creds = repository.getStoredCredentials() ?: return null
         if (!repository.isSessionValid(creds, System.currentTimeMillis())) return null
-        val cached = repository.getCachedAttendanceResponse() ?: return null
-        return WidgetData.from(cached)
+        val snapshot = AttendanceCache.load() ?: return null
+        return WidgetData.from(snapshot.response, snapshot.fetchedAt)
     }
 }
