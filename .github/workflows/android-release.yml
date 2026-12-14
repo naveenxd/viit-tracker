@@ -33,7 +33,29 @@ permissions:
   contents: write
 
 jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Unit tests
+        run: ./gradlew testAndroidHostTest testGithubDebugUnitTest --console=plain
+
+      - name: Android lint
+        run: ./gradlew lintGithubDebug --console=plain
+
   build:
+    needs: verify
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -197,6 +219,7 @@ jobs:
   # This job only builds/upload the AAB artifact; uploading to Play Console is
   # manual until a service-account publishing step is added.
   play-bundle:
+    needs: verify
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
