@@ -66,6 +66,8 @@ fun ScreenHeader(
         HeaderIconButton(onClick = onSettingsClick, contentDescription = "Settings") { SettingsGlyph() }
     }
 ) {
+    val look = LocalAppLook.current
+    val spec = lookSpecOf(look)
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -79,7 +81,7 @@ fun ScreenHeader(
                 fontSize = 10.sp,
                 fontWeight = FontWeight.Bold,
                 fontFamily = FontFamily.Monospace,
-                letterSpacing = 2.sp,
+                letterSpacing = if (spec.isSharpEditorial) 3.sp else 2.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -88,11 +90,12 @@ fun ScreenHeader(
 
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = title,
+                    text = if (spec.isSharpEditorial) title.uppercase() else title,
                     color = TrackerColors.TextPrimary,
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.Bold,
+                    fontSize = if (spec.isSharpEditorial) 20.sp else 17.sp,
+                    fontWeight = if (spec.isSharpEditorial) FontWeight.Black else FontWeight.Bold,
                     fontFamily = FontFamily.SansSerif,
+                    letterSpacing = if (spec.isSharpEditorial) (-0.5).sp else 0.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false)
@@ -142,12 +145,14 @@ fun HeaderIconButton(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit
 ) {
+    val look = LocalAppLook.current
+    val shape = lookSpecOf(look).headerButtonShape
     Box(
         modifier = modifier
             .size(34.dp)
-            .clip(CircleShape)
+            .clip(shape)
             .background(TrackerColors.SurfaceDark)
-            .border(1.dp, TrackerColors.HairlineBorder, CircleShape)
+            .border(1.dp, if (look == ProfileStyle.POSTER) TrackerColors.HairlineBorderLight else TrackerColors.HairlineBorder, shape)
             .pressClickable { onClick() }
             .semantics { this.contentDescription = contentDescription ?: "" },
         contentAlignment = Alignment.Center

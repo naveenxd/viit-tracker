@@ -98,6 +98,7 @@ fun SettingsScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(TrackerColors.PureBlack)
+            .appBackdrop()
             .statusBarsPadding()
             .verticalScroll(rememberScrollState())
             .navigationBarsPadding()
@@ -164,8 +165,8 @@ fun SettingsScreen(
 
         Spacer(modifier = Modifier.height(12.dp))
 
-        // ---------------------------------------------------- profile style
-        SettingsSection(title = "PROFILE STYLE") {
+        // -------------------------------------------------------- app look
+        SettingsSection(title = "APP LOOK") {
             ProfileStylePreview(
                 style = AppSettings.profileStyle,
                 data = heroData,
@@ -188,7 +189,7 @@ fun SettingsScreen(
                         fontFamily = FontFamily.SansSerif
                     )
                     Text(
-                        text = "Swipe through every style",
+                        text = "Applies across the whole app",
                         color = TrackerColors.TextMuted,
                         fontSize = 11.sp,
                         fontFamily = FontFamily.SansSerif
@@ -587,9 +588,7 @@ private fun SettingsSection(title: String, content: @Composable () -> Unit) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(12.dp))
-                .background(TrackerColors.SurfaceDark)
-                .border(1.dp, TrackerColors.HairlineBorder, RoundedCornerShape(12.dp))
+                .lookCard(tier = LookSurfaceTier.STANDARD)
         ) {
             content()
         }

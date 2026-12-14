@@ -94,13 +94,11 @@ fun ProfileLockedScreen(
     biometricReady: Boolean = true,
     onOpenSettings: (() -> Unit)? = null
 ) {
-    Box(modifier = modifier.padding(horizontal = 24.dp), contentAlignment = Alignment.Center) {
+    Box(modifier = modifier.appBackdrop().padding(horizontal = 24.dp), contentAlignment = Alignment.Center) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(20.dp))
-                .background(TrackerColors.SurfaceDark)
-                .border(1.dp, TrackerColors.HairlineBorder, RoundedCornerShape(20.dp))
+                .lookCard(tier = LookSurfaceTier.HERO)
                 .padding(28.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {

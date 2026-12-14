@@ -5,6 +5,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.graphics.Color
 
@@ -284,8 +285,10 @@ fun TrackerTheme(content: @Composable () -> Unit) {
     // edge to edge, so a light page under white system icons would vanish.
     ApplySystemBarStyle(isLight = TrackerColors.isLight)
 
-    MaterialTheme(
-        colorScheme = trackerColorScheme(),
-        content = content
-    )
+    CompositionLocalProvider(LocalAppLook provides AppSettings.profileStyle) {
+        MaterialTheme(
+            colorScheme = trackerColorScheme(),
+            content = content
+        )
+    }
 }

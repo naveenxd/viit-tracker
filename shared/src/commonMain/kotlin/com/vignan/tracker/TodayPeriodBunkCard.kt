@@ -126,9 +126,7 @@ internal fun TodayPeriodBunkCard(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(TrackerColors.SurfaceDark)
-            .border(1.dp, TrackerColors.HairlineBorder, RoundedCornerShape(12.dp))
+            .lookCard(tier = LookSurfaceTier.STANDARD)
             .padding(horizontal = 14.dp, vertical = 14.dp)
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {

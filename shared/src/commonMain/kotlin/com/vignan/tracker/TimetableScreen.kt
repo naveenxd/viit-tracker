@@ -520,9 +520,7 @@ private fun NoClassesCard(isSunday: Boolean) {
         modifier = Modifier
             .fillMaxWidth()
             .height(gridHeight)
-            .clip(RoundedCornerShape(12.dp))
-            .background(TrackerColors.SurfaceDark)
-            .border(1.dp, TrackerColors.HairlineBorder, RoundedCornerShape(12.dp))
+            .lookCard(tier = LookSurfaceTier.STANDARD)
             .padding(horizontal = 20.dp),
         contentAlignment = Alignment.Center
     ) {
@@ -644,13 +642,11 @@ private fun RealTimeNowCard(
         }
     }
 
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(TrackerColors.SurfaceDark)
-            .border(1.dp, TrackerColors.HairlineBorder, RoundedCornerShape(12.dp))
-            .padding(16.dp)
+    val look = LocalAppLook.current
+    LookFeatureCard(
+        tag = statusLabel,
+        headerTrailing = statusTime,
+        look = look
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
@@ -875,9 +871,7 @@ private fun FacultyDialog(
             modifier = Modifier
                 .fillMaxWidth()
                 .dialogEnter()
-                .clip(RoundedCornerShape(20.dp))
-                .background(TrackerColors.SurfaceDark)
-                .border(1.dp, TrackerColors.HairlineBorder, RoundedCornerShape(20.dp))
+                .lookCard(tier = LookSurfaceTier.HERO)
         ) {
             // Header reuses the page header's rhythm (mono eyebrow → sans title),
             // with the standard close button so it matches the settings page.

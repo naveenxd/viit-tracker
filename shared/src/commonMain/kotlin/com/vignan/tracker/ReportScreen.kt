@@ -257,9 +257,7 @@ fun ReportScreen(onOpenSettings: () -> Unit = {}) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(12.dp))
-                .background(TrackerColors.SurfaceDark)
-                .border(1.dp, TrackerColors.HairlineBorder, RoundedCornerShape(12.dp))
+                .lookCard(tier = LookSurfaceTier.STANDARD)
                 .padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
@@ -444,12 +442,11 @@ fun ReportScreen(onOpenSettings: () -> Unit = {}) {
 /** Segmented control: one hairline container with a filled highlight for the active mode. */
 @Composable
 private fun ReportModeSelector(selected: ReportMode, onSelect: (ReportMode) -> Unit) {
+    val spec = lookSpecOf(LocalAppLook.current)
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
-            .background(TrackerColors.SurfaceDark)
-            .border(1.dp, TrackerColors.HairlineBorder, RoundedCornerShape(10.dp))
+            .lookSegmentedTrack()
             .padding(4.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
@@ -459,7 +456,7 @@ private fun ReportModeSelector(selected: ReportMode, onSelect: (ReportMode) -> U
                 modifier = Modifier
                     .weight(1f)
                     .height(34.dp)
-                    .clip(RoundedCornerShape(7.dp))
+                    .clip(spec.navPillShape)
                     .background(if (isSelected) TrackerColors.PrimaryWhite else Color.Transparent)
                     .pressClickable { onSelect(mode) },
                 contentAlignment = Alignment.Center
@@ -792,14 +789,12 @@ private fun ReportSummaryCard(report: AttendanceReportResponse, rangeLabel: Stri
     val aggregate = report.aggregate
     val pctColor = statusColor(aggregate.percentage)
     val missed = (aggregate.held - aggregate.attended).coerceAtLeast(0)
+    val look = LocalAppLook.current
 
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(TrackerColors.SurfaceDark)
-            .border(1.dp, TrackerColors.HairlineBorder, RoundedCornerShape(12.dp))
-            .padding(16.dp)
+    LookFeatureCard(
+        tag = "OVERALL ATTENDANCE",
+        headerTrailing = rangeLabel,
+        look = look
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -910,9 +905,7 @@ private fun ReportSubjectList(report: AttendanceReportResponse) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(TrackerColors.SurfaceDark)
-            .border(1.dp, TrackerColors.HairlineBorder, RoundedCornerShape(12.dp))
+            .lookCard(tier = LookSurfaceTier.STANDARD)
     ) {
         Row(
             modifier = Modifier
@@ -1009,9 +1002,7 @@ private fun ReportSkeleton() {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(12.dp))
-                .background(TrackerColors.SurfaceDark)
-                .border(1.dp, TrackerColors.HairlineBorder, RoundedCornerShape(12.dp))
+                .lookCard(tier = LookSurfaceTier.HERO)
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
@@ -1036,9 +1027,7 @@ private fun ReportSkeleton() {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(12.dp))
-                .background(TrackerColors.SurfaceDark)
-                .border(1.dp, TrackerColors.HairlineBorder, RoundedCornerShape(12.dp))
+                .lookCard(tier = LookSurfaceTier.STANDARD)
                 .padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
@@ -1114,9 +1103,7 @@ private fun ReportEmptyCard(rangeLabel: String) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(TrackerColors.SurfaceDark)
-            .border(1.dp, TrackerColors.HairlineBorder, RoundedCornerShape(12.dp))
+            .lookCard(tier = LookSurfaceTier.STANDARD)
             .padding(14.dp)
     ) {
         Text(

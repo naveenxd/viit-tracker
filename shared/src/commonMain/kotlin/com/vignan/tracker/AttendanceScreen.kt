@@ -301,6 +301,7 @@ fun AttendanceScreen() {
                 .fillMaxSize()
                 .padding(paddingValues)
                 .background(TrackerColors.PureBlack)
+                .appBackdrop()
         ) {
             val screenState = when {
                 isInitializing -> MainScreenState.SKELETON

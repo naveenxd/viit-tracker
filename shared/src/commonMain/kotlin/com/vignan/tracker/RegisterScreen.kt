@@ -131,7 +131,7 @@ fun RegisterScreen(
 
     LaunchedEffect(Unit) { load() }
 
-    Column(modifier = modifier.fillMaxSize()) {
+    Column(modifier = modifier.fillMaxSize().appBackdrop()) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -225,9 +225,7 @@ private fun RegisterReloadChip(isLoading: Boolean, onReload: () -> Unit) {
     Box(
         modifier = Modifier
             .height(34.dp)
-            .clip(RoundedCornerShape(6.dp))
-            .background(TrackerColors.SurfaceDark)
-            .border(1.dp, TrackerColors.HairlineBorder, RoundedCornerShape(6.dp))
+            .lookCard(tier = LookSurfaceTier.INSET)
             .pressClickable(enabled = !isLoading) { onReload() }
             .padding(horizontal = 10.dp),
         contentAlignment = Alignment.Center
@@ -248,12 +246,11 @@ private fun RegisterReloadChip(isLoading: Boolean, onReload: () -> Unit) {
 /** Segmented control: one hairline container with a filled highlight for the active view. */
 @Composable
 private fun RegisterViewSelector(selected: RegisterView, onSelect: (RegisterView) -> Unit) {
+    val spec = lookSpecOf(LocalAppLook.current)
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
-            .background(TrackerColors.SurfaceDark)
-            .border(1.dp, TrackerColors.HairlineBorder, RoundedCornerShape(10.dp))
+            .lookSegmentedTrack()
             .padding(4.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
@@ -263,7 +260,7 @@ private fun RegisterViewSelector(selected: RegisterView, onSelect: (RegisterView
                 modifier = Modifier
                     .weight(1f)
                     .height(34.dp)
-                    .clip(RoundedCornerShape(7.dp))
+                    .clip(spec.navPillShape)
                     .background(if (isSelected) TrackerColors.PrimaryWhite else Color.Transparent)
                     .pressClickable { onSelect(mode) },
                 contentAlignment = Alignment.Center

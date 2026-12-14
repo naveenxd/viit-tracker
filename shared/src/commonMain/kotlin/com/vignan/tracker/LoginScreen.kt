@@ -74,11 +74,14 @@ fun LoginScreen(
     val scrollState = rememberScrollState()
     val focusManager = LocalFocusManager.current
     val passwordFocusRequester = remember { FocusRequester() }
+    val look = LocalAppLook.current
+    val spec = lookSpecOf(look)
 
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(TrackerColors.PureBlack)
+            .appBackdrop()
             .pointerInput(Unit) { detectTapGestures(onTap = { focusManager.clearFocus() }) }
             .statusBarsPadding()
             .navigationBarsPadding()
@@ -127,16 +130,13 @@ fun LoginScreen(
 
         Spacer(modifier = Modifier.height(34.dp))
 
-        // Sign-in form, on a hairline card to match the rest of the app
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(12.dp))
-                .background(TrackerColors.SurfaceDark)
-                .border(1.dp, TrackerColors.HairlineBorder, RoundedCornerShape(12.dp))
-                .padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(18.dp)
+        // Sign-in form styled with the active app look
+        LookFeatureCard(
+            tag = "PORTAL ACCESS",
+            headerTrailing = "VIIT",
+            look = look
         ) {
+            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
             // Inline Error
             if (!errorMessage.isNullOrBlank()) {
                 Row(
@@ -266,7 +266,7 @@ fun LoginScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(50.dp),
-                shape = RoundedCornerShape(8.dp),
+                shape = RoundedCornerShape(spec.insetRadius),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = TrackerColors.PrimaryWhite,
                     contentColor = TrackerColors.PureBlack,
@@ -282,21 +282,22 @@ fun LoginScreen(
                     )
                     Spacer(modifier = Modifier.width(10.dp))
                     Text(
-                        text = "Signing in…",
+                        text = if (spec.isSharpEditorial) "SIGNING IN…" else "Signing in…",
                         color = TrackerColors.PureBlack,
                         fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        fontFamily = FontFamily.SansSerif
+                        fontWeight = if (spec.isSharpEditorial) FontWeight.Black else FontWeight.SemiBold,
+                        fontFamily = if (look == ProfileStyle.WALLET || look == ProfileStyle.FLIP) FontFamily.Monospace else FontFamily.SansSerif
                     )
                 } else {
                     Text(
-                        text = "Sign in",
+                        text = if (spec.isSharpEditorial) "SIGN IN" else "Sign in",
                         color = TrackerColors.PureBlack,
                         fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        fontFamily = FontFamily.SansSerif
+                        fontWeight = if (spec.isSharpEditorial) FontWeight.Black else FontWeight.SemiBold,
+                        fontFamily = if (look == ProfileStyle.WALLET || look == ProfileStyle.FLIP) FontFamily.Monospace else FontFamily.SansSerif
                     )
                 }
+            }
             }
         }
 
@@ -356,7 +357,7 @@ private fun AuthField(
                 unfocusedTextColor = TrackerColors.TextPrimary,
                 cursorColor = TrackerColors.TextPrimary
             ),
-            shape = RoundedCornerShape(8.dp),
+            shape = RoundedCornerShape(lookSpecOf(LocalAppLook.current).insetRadius),
             keyboardOptions = keyboardOptions,
             keyboardActions = keyboardActions
         )
@@ -382,12 +383,13 @@ internal fun CleanCheckbox(
         label = "checkboxBorder"
     )
 
+    val checkboxRadius = if (lookSpecOf(LocalAppLook.current).isSharpEditorial) 2.dp else 4.dp
     Box(
         modifier = modifier
             .size(18.dp)
-            .clip(RoundedCornerShape(4.dp))
+            .clip(RoundedCornerShape(checkboxRadius))
             .background(bgColor)
-            .border(1.dp, borderColor, RoundedCornerShape(4.dp))
+            .border(1.dp, borderColor, RoundedCornerShape(checkboxRadius))
             .clickable { onCheckedChange(!checked) },
         contentAlignment = Alignment.Center
     ) {

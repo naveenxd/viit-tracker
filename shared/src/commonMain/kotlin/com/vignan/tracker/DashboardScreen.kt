@@ -196,7 +196,7 @@ fun DashboardScreen(
                     )
                 } else {
                     LazyColumn(
-                        modifier = Modifier.fillMaxSize().statusBarsPadding(),
+                        modifier = Modifier.fillMaxSize().appBackdrop().statusBarsPadding(),
                         contentPadding = PaddingValues(
                             start = 16.dp, end = 16.dp, top = 14.dp,
                             bottom = 86.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
@@ -419,12 +419,9 @@ private fun HeroAttendanceCard(
     dataVersion: Int = 0
 ) {
     val statusColor = attendanceStatusColor(hasData, overallPercentage)
+    val look = LocalAppLook.current
 
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = 4.dp, bottom = 4.dp)
-    ) {
+    val body: @Composable () -> Unit = {
         // Attendance block: renders the "-/-" placeholder first, then the real
         // numbers appear (fade + lift + scale) once the snapshot lands — the same
         // read as the home-screen widget's syncing → data transition. Every manual
@@ -532,6 +529,20 @@ private fun HeroAttendanceCard(
             )
         }
     }
+
+    if (look == ProfileStyle.CLASSIC) {
+        Column(modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 4.dp)) {
+            body()
+        }
+    } else {
+        LookFeatureCard(
+            tag = "ATTENDANCE",
+            headerTrailing = if (hasData) "$totalAttended / $totalConducted" else null,
+            look = look
+        ) {
+            body()
+        }
+    }
 }
 
 /**
@@ -610,9 +621,7 @@ private fun SkipsPanel(liveResponse: LiveAttendanceResponse?, hasData: Boolean, 
 
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(12.dp))
-            .background(TrackerColors.SurfaceDark)
-            .border(1.dp, TrackerColors.HairlineBorder, RoundedCornerShape(12.dp))
+            .lookCard(tier = LookSurfaceTier.STANDARD)
             .padding(14.dp),
         contentAlignment = Alignment.CenterStart
     ) {
@@ -730,9 +739,7 @@ private fun TodayPanel(
     // bottom instead of everything clumping in the middle.
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(12.dp))
-            .background(TrackerColors.SurfaceDark)
-            .border(1.dp, TrackerColors.HairlineBorder, RoundedCornerShape(12.dp))
+            .lookCard(tier = LookSurfaceTier.STANDARD)
             .padding(14.dp),
         contentAlignment = Alignment.CenterStart
     ) {
@@ -838,9 +845,7 @@ private fun FetchAttendanceButton(
         modifier = Modifier
             .fillMaxWidth()
             .height(46.dp)
-            .clip(RoundedCornerShape(8.dp))
-            .background(TrackerColors.SurfaceDark)
-            .border(1.dp, TrackerColors.HairlineBorder, RoundedCornerShape(8.dp))
+            .lookCard(tier = LookSurfaceTier.INSET)
             .pressClickable(enabled = !isLoading) { onClick() }
             .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -1085,9 +1090,7 @@ private fun SubjectsListCard(subjects: List<UiSubjectAttendance>) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(TrackerColors.SurfaceDark)
-            .border(1.dp, TrackerColors.HairlineBorder, RoundedCornerShape(12.dp))
+            .lookCard(tier = LookSurfaceTier.STANDARD)
             .padding(16.dp)
     ) {
         Row(
@@ -1205,12 +1208,32 @@ fun ExpressiveFloatingPillNavBar(
         label = "navIndicatorOffset"
     )
 
+    val look = LocalAppLook.current
+    val spec = lookSpecOf(look)
+    val dockShape = RoundedCornerShape(spec.navDockRadius)
+    val pillShape = spec.navPillShape
+    val invertedPill = look == ProfileStyle.POSTER || look == ProfileStyle.WALLET || look == ProfileStyle.LANYARD
+    val dockBg = if (look == ProfileStyle.HOLO) {
+        if (TrackerColors.isLight) Color(0xFFF6F8FB) else Color(0xFF0E1116)
+    } else TrackerColors.SurfaceDark
+    val dockBorder = when (look) {
+        ProfileStyle.POSTER -> BorderStroke(1.5.dp, TrackerColors.PrimaryWhite.copy(alpha = 0.8f))
+        ProfileStyle.HOLO -> BorderStroke(1.dp, if (TrackerColors.isLight) Color(0xFFCBD5E1) else Color(0xFF252B36))
+        else -> BorderStroke(1.dp, TrackerColors.HairlineBorder)
+    }
+    val pillBg = if (invertedPill) TrackerColors.PrimaryWhite else TrackerColors.SurfaceElevated
+    val pillBorder = when {
+        invertedPill -> Color.Transparent
+        look == ProfileStyle.HOLO -> Color(0xFF5EEAD4).copy(alpha = 0.38f)
+        else -> TrackerColors.HairlineBorderLight
+    }
+
     Box(contentAlignment = Alignment.Center) {
         Surface(
-            shape = CircleShape,
-            color = TrackerColors.SurfaceDark,
+            shape = dockShape,
+            color = dockBg,
             shadowElevation = 8.dp,
-            border = BorderStroke(1.dp, TrackerColors.HairlineBorder)
+            border = dockBorder
         ) {
             Box(modifier = Modifier.padding(4.dp)) {
                 // Sliding highlight capsule that physically glides across the bar
@@ -1218,9 +1241,9 @@ fun ExpressiveFloatingPillNavBar(
                     modifier = Modifier
                         .offset(x = indicatorOffset)
                         .size(width = tabWidth, height = 42.dp)
-                        .clip(CircleShape)
-                        .background(TrackerColors.SurfaceElevated)
-                        .border(1.dp, TrackerColors.HairlineBorderLight, CircleShape)
+                        .clip(pillShape)
+                        .background(pillBg)
+                        .border(1.dp, pillBorder, pillShape)
                 )
 
                 Row(
@@ -1230,7 +1253,11 @@ fun ExpressiveFloatingPillNavBar(
                     tabs.forEach { tab ->
                         val isSelected = tab == selectedTab
                         val contentColor by animateColorAsState(
-                            targetValue = if (isSelected) TrackerColors.PrimaryWhite else TrackerColors.TextMuted,
+                            targetValue = when {
+                                isSelected && invertedPill -> TrackerColors.PureBlack
+                                isSelected -> TrackerColors.PrimaryWhite
+                                else -> TrackerColors.TextMuted
+                            },
                             animationSpec = motionTween(Motion.Base),
                             label = "navTabColor-${tab.name}"
                         )
@@ -1245,7 +1272,7 @@ fun ExpressiveFloatingPillNavBar(
                             modifier = Modifier
                                 .width(tabWidth)
                                 .height(42.dp)
-                                .clip(CircleShape)
+                                .clip(pillShape)
                                 .pressFeedback(tabInteraction)
                                 .clickable(
                                     interactionSource = tabInteraction,
