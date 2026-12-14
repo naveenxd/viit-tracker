@@ -62,9 +62,11 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 enum class ProfileSection(val label: String) {
     ACADEMIC_BIO("ABOUT"),
@@ -87,6 +89,19 @@ fun ProfileScreen(
     val clipboardManager = LocalClipboardManager.current
     var isCopied by remember { mutableStateOf(false) }
     var activeSection by remember { mutableStateOf(ProfileSection.ACADEMIC_BIO) }
+    val scope = rememberCoroutineScope()
+
+    if (!AppSettings.lookAnnouncementShown) {
+        NewLooksSheet(
+            onExplore = {
+                scope.launch { AppSettings.markLookAnnouncementShown() }
+                onPickStyle()
+            },
+            onDismiss = {
+                scope.launch { AppSettings.markLookAnnouncementShown() }
+            }
+        )
+    }
 
     LaunchedEffect(isCopied) {
         if (isCopied) {
@@ -1246,6 +1261,138 @@ private fun LoadingPlaceholderCard(message: String) {
                 fontSize = 12.sp,
                 fontFamily = FontFamily.SansSerif
             )
+        }
+    }
+}
+
+/** One-time bottom sheet introducing the app-wide look engine on Profile open. */
+@Composable
+private fun NewLooksSheet(
+    onExplore: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val spec = lookSpecOf(LocalAppLook.current)
+    TrackerSheet(onDismiss = onDismiss) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 20.dp, end = 20.dp, bottom = 22.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(TrackerColors.PrimaryWhite)
+                        .padding(horizontal = 9.dp, vertical = 3.dp)
+                ) {
+                    Text(
+                        text = "NEW",
+                        color = TrackerColors.PureBlack,
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.Black,
+                        fontFamily = FontFamily.Monospace,
+                        letterSpacing = 1.sp
+                    )
+                }
+                Text(
+                    text = "APP LOOKS",
+                    color = TrackerColors.TextMuted,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    fontFamily = FontFamily.Monospace,
+                    letterSpacing = 1.5.sp
+                )
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    text = "Fresh looks across the whole app",
+                    color = TrackerColors.TextPrimary,
+                    fontSize = 19.sp,
+                    fontWeight = FontWeight.Bold,
+                    fontFamily = FontFamily.SansSerif
+                )
+                Text(
+                    text = "Styles no longer stop at Profile — every screen, login, and home widget now adapts.",
+                    color = TrackerColors.TextMuted,
+                    fontSize = 12.sp,
+                    lineHeight = 17.sp,
+                    fontFamily = FontFamily.SansSerif
+                )
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                listOf(
+                    "7 distinct looks: Classic, Cover, Lanyard ID, Flip ID, Wallet pass, Holo card, and Poster",
+                    "Redesigned Classic profile card, true C-cutout Wallet tickets, and tilting Holo card",
+                    "Long-press the profile card anytime — or open Settings → App look — to switch"
+                ).forEach { line ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Box(
+                            modifier = Modifier
+                                .padding(top = 7.dp)
+                                .size(5.dp)
+                                .clip(CircleShape)
+                                .background(TrackerColors.PrimaryWhite)
+                        )
+                        Text(
+                            text = line,
+                            color = TrackerColors.TextSecondary,
+                            fontSize = 12.5.sp,
+                            lineHeight = 18.sp,
+                            fontFamily = FontFamily.SansSerif,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(4.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(46.dp)
+                        .clip(RoundedCornerShape(spec.insetRadius))
+                        .background(TrackerColors.SurfaceElevated)
+                        .border(1.dp, TrackerColors.HairlineBorderLight, RoundedCornerShape(spec.insetRadius))
+                        .pressClickable { onDismiss() },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "Got it",
+                        color = TrackerColors.TextSecondary,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        fontFamily = FontFamily.SansSerif
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .weight(1.4f)
+                        .height(46.dp)
+                        .clip(RoundedCornerShape(spec.insetRadius))
+                        .background(TrackerColors.PrimaryWhite)
+                        .pressClickable { onExplore() },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "Explore looks",
+                        color = TrackerColors.PureBlack,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = FontFamily.SansSerif
+                    )
+                }
+            }
         }
     }
 }

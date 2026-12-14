@@ -348,6 +348,19 @@ override suspend fun getMotionEnabled(): Boolean? = withContext(Dispatchers.IO) 
             uiPrefs()?.edit()?.putBoolean("notification_prompt_shown", shown)?.apply()
         }
 
+    override suspend fun getLookAnnouncementShown(): Boolean? = withContext(Dispatchers.IO) {
+        uiPrefs()?.let { prefs ->
+            if (prefs.contains("look_announcement_shown")) {
+                prefs.getBoolean("look_announcement_shown", false)
+            } else null
+        }
+    }
+
+    override suspend fun saveLookAnnouncementShown(shown: Boolean): Unit =
+        withContext(Dispatchers.IO) {
+            uiPrefs()?.edit()?.putBoolean("look_announcement_shown", shown)?.apply()
+        }
+
     private fun uiPrefs() = contextProvider()
         ?.getSharedPreferences(UI_PREFS, Context.MODE_PRIVATE)
 

@@ -55,6 +55,9 @@ interface SettingsSection {
     /** True once the app asked for notification permission, so it never nags. */
     suspend fun getNotificationPromptShown(): Boolean?
     suspend fun saveNotificationPromptShown(shown: Boolean)
+    /** True once the one-time app-looks announcement sheet on Profile was shown. */
+    suspend fun getLookAnnouncementShown(): Boolean?
+    suspend fun saveLookAnnouncementShown(shown: Boolean)
     fun peekProfileStyle(): String?
     fun peekThemeMode(): String?
     fun peekAmoledDark(): Boolean?

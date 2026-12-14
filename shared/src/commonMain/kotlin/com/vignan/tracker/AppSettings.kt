@@ -64,6 +64,10 @@ object AppSettings {
     var attendanceAlertsEnabled by mutableStateOf(true)
         private set
 
+    /** True once the one-time app-looks sheet on Profile has been dismissed. */
+    var lookAnnouncementShown by mutableStateOf(true)
+        private set
+
     /** One quiet notification each morning with today's timetable. Opt-in. */
     var morningDigestEnabled by mutableStateOf(false)
         private set
@@ -123,6 +127,7 @@ object AppSettings {
         morningDigestEnabled = store.getMorningDigestEnabled() ?: false
         updateNotificationsEnabled = store.getUpdateNotificationsEnabled() ?: true
         notificationPromptShown = store.getNotificationPromptShown() ?: false
+        lookAnnouncementShown = store.getLookAnnouncementShown() ?: false
         // Only overwrite when something was actually saved: primeThemeMode may
         // already have restored the values, and the async read must not undo
         // them on the way up.
@@ -192,6 +197,11 @@ object AppSettings {
     suspend fun markNotificationPromptShown(store: CredentialStore = getCredentialStore()) {
         notificationPromptShown = true
         store.saveNotificationPromptShown(true)
+    }
+
+    suspend fun markLookAnnouncementShown(store: CredentialStore = getCredentialStore()) {
+        lookAnnouncementShown = true
+        store.saveLookAnnouncementShown(true)
     }
 
     suspend fun setMotionEnabled(enabled: Boolean, store: CredentialStore = getCredentialStore()) {
