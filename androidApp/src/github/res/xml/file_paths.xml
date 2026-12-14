@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <paths>
+    <!-- Shared exports (.csv, .json, .pdf) live in cacheDir/shared/. -->
+    <cache-path name="shared" path="shared/" />
     <!-- In-app updater downloads update APKs here before handing them to the
          system installer. -->
     <cache-path name="updates" path="updates/" />

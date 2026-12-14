@@ -59,6 +59,7 @@ internal fun ShareSheet(
     fileBase: String,
     csvText: String,
     jsonText: String,
+    pdfLines: List<String> = emptyList(),
     onDismiss: () -> Unit,
 ) {
     TrackerSheet(onDismiss = onDismiss) {
@@ -87,6 +88,18 @@ internal fun ShareSheet(
             Spacer(modifier = Modifier.height(10.dp))
             ShareOptionRow("JSON — as file", "$fileBase.json — a real file") {
                 onDismiss(); shareFile(title, "$fileBase.json", "application/json", jsonText)
+            }
+            if (pdfLines.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(10.dp))
+                ShareOptionRow("PDF — as file", "$fileBase.pdf — printable report") {
+                    onDismiss()
+                    shareBinaryFile(
+                        title,
+                        "$fileBase.pdf",
+                        "application/pdf",
+                        attendancePdf(title, subtitle, pdfLines)
+                    )
+                }
             }
         }
     }

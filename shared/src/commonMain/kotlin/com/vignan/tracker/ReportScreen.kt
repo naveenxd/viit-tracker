@@ -246,6 +246,7 @@ fun ReportScreen(onOpenSettings: () -> Unit = {}) {
                 fileBase = "attendance-report",
                 csvText = reportCsv(report!!),
                 jsonText = reportJson(report!!),
+                pdfLines = reportPdfLines(report!!),
                 onDismiss = { showShare = false }
             )
         }

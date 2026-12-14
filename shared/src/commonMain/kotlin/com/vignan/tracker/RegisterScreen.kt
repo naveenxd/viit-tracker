@@ -161,6 +161,7 @@ fun RegisterScreen(
                     fileBase = "register",
                     csvText = registerCsv(register!!),
                     jsonText = registerJson(register!!),
+                    pdfLines = registerPdfLines(register!!),
                     onDismiss = { showShare = false }
                 )
             }
