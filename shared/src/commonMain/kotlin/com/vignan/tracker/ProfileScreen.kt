@@ -1328,7 +1328,6 @@ private fun NewLooksSheet(
             Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
                 listOf(
                     "7 distinct looks: Classic, Cover, Lanyard ID, Flip ID, Wallet pass, Holo card, and Poster",
-                    "Redesigned Classic profile card, true C-cutout Wallet tickets, and tilting Holo card",
                     "Long-press the profile card anytime — or open Settings → App look — to switch"
                 ).forEach { line ->
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
