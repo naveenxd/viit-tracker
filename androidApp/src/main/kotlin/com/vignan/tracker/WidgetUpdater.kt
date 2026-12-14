@@ -184,6 +184,7 @@ object WidgetUpdater {
         val seq = renderSeq.incrementAndGet()
         val manager = AppWidgetManager.getInstance(context)
         val layout = WidgetLayout.fromId(getCredentialStore().peekWidgetLayout())
+        val look = ProfileStyle.fromId(getCredentialStore().peekProfileStyle())
 
         run {
             val ids = manager.getAppWidgetIds(
@@ -192,14 +193,42 @@ object WidgetUpdater {
             ids.forEach { id ->
                 val options = manager.getAppWidgetOptions(id)
                 fun sizedViews(width: Int, height: Int): RemoteViews {
-                    val views = RemoteViews(context.packageName, R.layout.widget_attendance)
+                    val isWallet = look == ProfileStyle.WALLET
+                    val layoutRes = if (isWallet) R.layout.widget_attendance_wallet else R.layout.widget_attendance
+                    val views = RemoteViews(context.packageName, layoutRes)
+                    if (isWallet) {
+                        views.setImageViewBitmap(
+                            R.id.widget_wallet_tear,
+                            WidgetLookRenderer.renderWalletTearLine(
+                                widthDp = width,
+                                density = context.resources.displayMetrics.density,
+                            ),
+                        )
+                    } else if (look == ProfileStyle.CLASSIC) {
+                        views.setViewVisibility(R.id.widget_bg_image, View.GONE)
+                        views.setViewVisibility(R.id.widget_wallet_tear, View.GONE)
+                        views.setInt(R.id.widget_container, "setBackgroundResource", R.drawable.widget_card_bg)
+                    } else {
+                        views.setInt(R.id.widget_container, "setBackgroundResource", 0)
+                        views.setViewVisibility(R.id.widget_bg_image, View.VISIBLE)
+                        views.setImageViewBitmap(
+                            R.id.widget_bg_image,
+                            WidgetLookRenderer.renderBackdrop(
+                                look = look,
+                                widthDp = width,
+                                heightDp = height,
+                                density = context.resources.displayMetrics.density,
+                            ),
+                        )
+                        views.setViewVisibility(R.id.widget_wallet_tear, View.GONE)
+                    }
                     views.setOnClickPendingIntent(
                         R.id.widget_container,
                         if (refreshing) null else refreshPendingIntent(context, AttendanceAppWidget::class.java)
                     )
                     val shown = if (refreshing) data.asSyncing() else data
                     bindData(context, views, shown, flash)
-                    bindSize(context, views, width, height, layout, shown.isStale())
+                    bindSize(context, views, width, height, layout, shown.isStale(), applyContainerPadding = !isWallet)
                     if (refreshing) views.setContentDescription(R.id.widget_container, "Updating attendance. Please wait.")
                     return views
                 }
@@ -231,7 +260,8 @@ object WidgetUpdater {
         width: Int,
         height: Int,
         layout: WidgetLayout,
-        isStale: Boolean
+        isStale: Boolean,
+        applyContainerPadding: Boolean = true
     ) {
         val size = WidgetLayoutSize(width.coerceAtLeast(1), height.coerceAtLeast(1), context.resources.configuration.fontScale)
         val showCaptions = size.showCaptions && layout != WidgetLayout.MINIMAL
@@ -239,7 +269,9 @@ object WidgetUpdater {
         val showDetails = size.showDetails && (layout == WidgetLayout.FULL || isStale)
         val density = context.resources.displayMetrics.density
         val padding = (if (showToday) 12 else 8) * density
-        views.setViewPadding(R.id.widget_container, (12 * density).toInt(), padding.toInt(), (12 * density).toInt(), padding.toInt())
+        if (applyContainerPadding) {
+            views.setViewPadding(R.id.widget_container, (12 * density).toInt(), padding.toInt(), (12 * density).toInt(), padding.toInt())
+        }
         views.setViewVisibility(R.id.widget_classes_group, if (size.showClasses && layout != WidgetLayout.MINIMAL) View.VISIBLE else View.GONE)
         views.setViewVisibility(R.id.widget_attendance_caption, if (showCaptions) View.VISIBLE else View.GONE)
         views.setViewVisibility(R.id.widget_classes_caption, if (showCaptions) View.VISIBLE else View.GONE)

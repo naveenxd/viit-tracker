@@ -157,6 +157,7 @@ object AppSettings {
     suspend fun setProfileStyle(style: ProfileStyle, store: CredentialStore = getCredentialStore()) {
         profileStyle = style
         store.saveProfileStyle(style.id)
+        refreshWidgets()
     }
 
     suspend fun setWidgetLayout(layout: WidgetLayout, store: CredentialStore = getCredentialStore()) {
