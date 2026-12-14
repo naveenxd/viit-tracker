@@ -72,3 +72,7 @@ version will be published with the app.
 ## Crash reports
 
 If a crash happens, the app saves a short report on the device first. On the next launch it tries to send version, Android version, and the crash text to our own server. It does not send your roll number, password, name, or attendance data. You can turn this off in Settings > Send crash reports.
+
+## Disclaimer
+
+VIIT Tracker is an unofficial, student-built companion app and is not affiliated with, endorsed by, or officially connected to Vignan's Institute of Information Technology (VIIT).

@@ -160,3 +160,7 @@ PR, and keep widget/notification behavior covered when you change it.
 
 No license file is present yet. Treat the code as all rights reserved until
 one is added.
+
+## Disclaimer
+
+VIIT Tracker is an unofficial, student-built companion app and is not affiliated with, endorsed by, or officially connected to Vignan's Institute of Information Technology (VIIT).
