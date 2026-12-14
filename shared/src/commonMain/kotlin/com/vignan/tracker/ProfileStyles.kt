@@ -193,31 +193,28 @@ fun profileHeroData(liveResponse: LiveAttendanceResponse?): ProfileHeroData? {
     )
 }
 
-/** Stand-in shown in Settings and the picker before the first sync. */
+/**
+ * Neutral stand-in shown in Settings and the picker before the first sync.
+ * Deliberately contains no real-looking name, roll number or fee amount:
+ * previews must not read as somebody else's portal data.
+ */
 val SampleProfileHeroData = ProfileHeroData(
-    name = "AARAV REDDY",
-    initials = "AR",
-    rollNo = "26L35A0123",
-    admissionNo = "26CSD012",
+    name = "STUDENT NAME",
+    initials = "SN",
+    rollNo = "—",
+    admissionNo = null,
     course = "B.Tech",
-    branch = "Computer Science and Engineering (Data Science)",
-    semester = "III Semester",
-    entrance = "ECET #2183",
-    seatType = "Convenor (RTF)",
-    attended = 437,
-    held = 544,
-    pct = 80.33,
+    branch = "Your branch",
+    semester = "Semester",
+    entrance = null,
+    seatType = null,
+    attended = 0,
+    held = 0,
+    pct = 0.0,
     backlogs = "0",
-    dueText = "68,700.00",
-    isDue = true,
-    enrollment = listOf(
-        "Seat category" to "Convenor (RTF)",
-        "Caste / reservation" to "BC-B",
-        "Entrance & rank" to "ECET · #2183",
-        "Date of admission" to "03/08/2026",
-        "Scholarship" to "Yes",
-        "Last studied" to "Diploma"
-    )
+    dueText = "0",
+    isDue = false,
+    enrollment = emptyList()
 )
 
 // ============================================================================

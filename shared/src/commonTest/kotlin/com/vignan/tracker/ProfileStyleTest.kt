@@ -39,7 +39,8 @@ class ProfileStyleTest {
 
     @Test
     fun dueLabelDropsEmptyPaise() {
-        assertEquals("₹68,700", SampleProfileHeroData.dueLabel)
+        assertEquals("₹0", SampleProfileHeroData.dueLabel)
+        assertEquals("₹68,700", SampleProfileHeroData.copy(dueText = "68,700.00").dueLabel)
         assertEquals("₹1,250.50", SampleProfileHeroData.copy(dueText = "1,250.50").dueLabel)
     }
 

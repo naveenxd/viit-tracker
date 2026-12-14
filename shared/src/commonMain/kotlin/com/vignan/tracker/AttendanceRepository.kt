@@ -31,6 +31,14 @@ class AttendanceRepository(
         private val loginLimiter = LoginAttemptLimiter(MAX_ATTEMPTS_PER_HOUR, ONE_HOUR_MS)
         @Volatile private var limiterLoaded = false
 
+        /**
+         * Roll number of the student this process last authenticated. Used to
+         * tell a re-login (keep the in-memory what-if marks) from a different
+         * student signing in (wipe them). In-memory on purpose: the marks it
+         * protects do not survive process death either.
+         */
+        @Volatile private var lastStudentRoll: String? = null
+
         private suspend fun limiter(store: CredentialStore): LoginAttemptLimiter {
             if (!limiterLoaded) {
                 loginLimiter.importFailures(store.getLoginFailures())
@@ -68,13 +76,21 @@ class AttendanceRepository(
     }
 
     /**
-     * Wipe everything tied to the signed-in student, not only the credentials.
-     * Register rows and projection "what if" marks are per-student state and
-     * must not leak into the next session.
+     * Wipe portal-owned state: credentials, fetched caches and register rows.
+     * The user's in-memory projection "what if" marks are not portal data; they
+     * are kept so a transient auth failure does not erase the current forecast.
      */
-    private suspend fun clearLocalSessionState() {
+    private suspend fun clearPortalSessionState() {
         store.clear()
         RegisterCache.clear()
+    }
+
+    /**
+     * Full wipe for an explicit sign-out. Register rows and projection "what
+     * if" marks are per-student state and must not leak into the next session.
+     */
+    private suspend fun clearLocalSessionState() {
+        clearPortalSessionState()
         ProjectionMarks.clear()
     }
 
@@ -104,6 +120,17 @@ class AttendanceRepository(
         return try {
             api.verifyCredentials(creds)
             loginMutex.withLock { limiter(store).recordSuccess(); persistLimiter(store) }
+            // A fresh sign-in starts a clean portal session. Keeping the
+            // in-memory what-if marks is safe only when this is the same
+            // student re-authenticating after a transient failure.
+            val roll = creds.rollNo.trim()
+            if (lastStudentRoll.equals(roll, ignoreCase = true)) {
+                clearPortalSessionState()
+            } else {
+                clearLocalSessionState()
+            }
+            lastStudentRoll = roll
+            AttendanceCache.invalidate(AttendanceSnapshotSource.APP)
             store.save(StoredCredentials(creds.rollNo, creds.password, rememberMe, currentTimeMs))
             Result.success(Unit)
         } catch (e: ApiError.InvalidCredentials) {
@@ -154,7 +181,7 @@ class AttendanceRepository(
             Result.success(response)
         } catch (e: ApiError.InvalidCredentials) {
             loginMutex.withLock { limiter(store).recordFailure(currentTimeMs); persistLimiter(store) }
-            clearLocalSessionState()
+            clearPortalSessionState()
             AttendanceCache.invalidate(source)
             Result.failure(e)
         } catch (e: CancellationException) {

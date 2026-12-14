@@ -296,6 +296,7 @@ private fun UpdateSheet(
                         .downloadApk(context, url) { progress = it }
                     phase = SheetPhase.Verifying
                     UpdateInstaller.verifyChecksum(apk, info.apkSha256)
+                    UpdateInstaller.verifySigner(context, apk.file)
                     downloaded = apk.file
                     phase = SheetPhase.Ready
                     UpdateInstaller.install(context, apk.file, info.notesUrl)

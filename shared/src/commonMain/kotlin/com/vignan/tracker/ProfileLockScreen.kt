@@ -88,7 +88,12 @@ import kotlinx.coroutines.launch
 // ---------------------------------------------------------------- profile lock
 
 @Composable
-fun ProfileLockedScreen(onUnlock: () -> Unit, modifier: Modifier = Modifier) {
+fun ProfileLockedScreen(
+    onUnlock: () -> Unit,
+    modifier: Modifier = Modifier,
+    biometricReady: Boolean = true,
+    onOpenSettings: (() -> Unit)? = null
+) {
     Box(modifier = modifier.padding(horizontal = 24.dp), contentAlignment = Alignment.Center) {
         Column(
             modifier = Modifier
@@ -131,7 +136,11 @@ fun ProfileLockedScreen(onUnlock: () -> Unit, modifier: Modifier = Modifier) {
             )
             Spacer(modifier = Modifier.height(8.dp))
             Text(
-                text = "Use your fingerprint to view\nyour personal details.",
+                text = if (biometricReady) {
+                    "Use your fingerprint to view\nyour personal details."
+                } else {
+                    "Fingerprint is not set up on this device.\nAdd one in system settings, or turn off\nProfile lock in Settings."
+                },
                 color = TrackerColors.TextMuted,
                 fontSize = 13.sp,
                 fontFamily = FontFamily.SansSerif,
@@ -147,11 +156,14 @@ fun ProfileLockedScreen(onUnlock: () -> Unit, modifier: Modifier = Modifier) {
                     .height(46.dp)
                     .clip(RoundedCornerShape(10.dp))
                     .background(TrackerColors.PrimaryWhite)
-                    .pressClickable { onUnlock() },
+                    .pressClickable {
+                        if (biometricReady) onUnlock()
+                        else onOpenSettings?.invoke()
+                    },
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text = "UNLOCK WITH FINGERPRINT",
+                    text = if (biometricReady) "UNLOCK WITH FINGERPRINT" else "OPEN SETTINGS",
                     color = TrackerColors.PureBlack,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,

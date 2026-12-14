@@ -3,7 +3,10 @@ package com.vignan.tracker.update
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageInfo
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import androidx.core.content.FileProvider
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
@@ -33,6 +36,10 @@ data class DownloadedApk(
 /** The download's bytes didn't match the release's published checksum. */
 class ChecksumMismatchException :
     IOException("Downloaded APK failed SHA-256 verification")
+
+/** The download is signed by a key the installed app does not trust. */
+class SignerMismatchException :
+    IOException("Downloaded APK is signed by a different key")
 
 object UpdateInstaller {
 
@@ -110,6 +117,50 @@ object UpdateInstaller {
         if (!apk.sha256.equals(expectedSha256.trim(), ignoreCase = true)) {
             apk.file.delete()
             throw ChecksumMismatchException()
+        }
+    }
+
+    /**
+     * Refuses an APK whose signing certificate differs from the installed
+     * app's. SHA-256 proves the bytes match the manifest; this proves the key
+     * that signed them is ours, so a compromised manifest or mirror cannot
+     * hand the user a repackaged build. Deletes on mismatch.
+     */
+    fun verifySigner(context: Context, apkFile: File) {
+        val pm = context.packageManager
+        val installed = runCatching {
+            signerDigests(pm.getPackageInfo(context.packageName, signingFlags()))
+        }.getOrNull()
+        val candidate = runCatching {
+            pm.getPackageArchiveInfo(apkFile.absolutePath, signingFlags())
+                ?.let { signerDigests(it) }
+        }.getOrNull()
+        if (installed.isNullOrEmpty() || candidate.isNullOrEmpty() ||
+            installed.intersect(candidate).isEmpty()
+        ) {
+            apkFile.delete()
+            throw SignerMismatchException()
+        }
+    }
+
+    private fun signingFlags(): Int = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+        PackageManager.GET_SIGNING_CERTIFICATES
+    } else {
+        @Suppress("DEPRECATION")
+        PackageManager.GET_SIGNATURES
+    }
+
+    private fun signerDigests(info: PackageInfo): Set<String> {
+        val signatures = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            info.signingInfo?.apkContentsSigners.orEmpty()
+        } else {
+            @Suppress("DEPRECATION")
+            info.signatures.orEmpty()
+        }
+        return signatures.mapTo(mutableSetOf()) { signature ->
+            MessageDigest.getInstance("SHA-256")
+                .digest(signature.toByteArray())
+                .joinToString("") { byte -> "%02x".format(byte) }
         }
     }
 
