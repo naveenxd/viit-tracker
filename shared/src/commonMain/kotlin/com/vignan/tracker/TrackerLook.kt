@@ -26,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
@@ -149,6 +150,8 @@ internal class TicketCardShape(
     private val notchRadius: Dp = 10.dp,
     private val notchY: () -> Float,
 ) : Shape {
+    private val cachedPath = Path()
+
     override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
         val w = size.width
         val h = size.height
@@ -156,7 +159,8 @@ internal class TicketCardShape(
         val nr = with(density) { notchRadius.toPx() }.coerceAtMost(minOf(w / 3f, h / 4f))
         val ny = notchY().takeIf { it > r + nr && it < h - r - nr } ?: (h * 0.34f).coerceIn(r + nr + 1f, h - r - nr - 1f)
 
-        val path = Path().apply {
+        cachedPath.reset()
+        cachedPath.apply {
             moveTo(r, 0f)
             lineTo(w - r, 0f)
             arcTo(Rect(w - 2f * r, 0f, w, 2f * r), -90f, 90f, false)
@@ -178,7 +182,7 @@ internal class TicketCardShape(
             arcTo(Rect(0f, 0f, 2f * r, 2f * r), 180f, 90f, false)
             close()
         }
-        return Outline.Generic(path)
+        return Outline.Generic(cachedPath)
     }
 }
 
@@ -243,20 +247,19 @@ internal fun Modifier.appBackdrop(look: ProfileStyle = LocalAppLook.current): Mo
                 y += step
             }
         }
-        ProfileStyle.HOLO -> page.drawBehind {
+        ProfileStyle.HOLO -> page.drawWithCache {
             val sheenAlpha = if (isLight) 0.05f else 0.07f
-            drawRect(
-                Brush.linearGradient(
-                    listOf(
-                        HoloTeal.copy(alpha = sheenAlpha),
-                        Color.Transparent,
-                        HoloSilver.copy(alpha = sheenAlpha * 0.8f),
-                        Color.Transparent,
-                    ),
-                    start = Offset.Zero,
-                    end = Offset(size.width, size.height),
-                )
+            val brush = Brush.linearGradient(
+                listOf(
+                    HoloTeal.copy(alpha = sheenAlpha),
+                    Color.Transparent,
+                    HoloSilver.copy(alpha = sheenAlpha * 0.8f),
+                    Color.Transparent,
+                ),
+                start = Offset.Zero,
+                end = Offset(size.width, size.height),
             )
+            onDrawBehind { drawRect(brush) }
         }
         ProfileStyle.POSTER -> page.drawBehind {
             rotate(-8f) {
@@ -340,17 +343,30 @@ internal fun Modifier.lookCard(
 
         ProfileStyle.FLIP -> {
             val borderColor = TrackerColors.HairlineBorderLight
+            val stripeColor = TrackerColors.PureBlack.copy(alpha = if (isLight) 0.08f else 0.55f)
+            val cornerAccent = TrackerColors.PrimaryWhite.copy(alpha = if (tier == LookSurfaceTier.HERO) 0.24f else 0.14f)
             this
                 .clip(shape)
                 .background(bg)
                 .drawBehind {
                     if (tier != LookSurfaceTier.INSET) {
-                        // Signature smart-card left accent bar.
-                        drawRect(
-                            color = TrackerColors.PrimaryWhite.copy(alpha = if (tier == LookSurfaceTier.HERO) 0.85f else 0.42f),
-                            topLeft = Offset(0f, radius.toPx() * 0.35f),
-                            size = Size(3.5.dp.toPx(), (size.height - radius.toPx() * 0.7f).coerceAtLeast(0f)),
+                        // Top smart-card magnetic strip + top-right flip-corner fold.
+                        val stripH = 5.dp.toPx()
+                        drawRect(color = stripeColor, size = Size(size.width, stripH))
+                        drawLine(
+                            color = TrackerColors.HairlineBorderLight,
+                            start = Offset(0f, stripH),
+                            end = Offset(size.width, stripH),
+                            strokeWidth = 1f,
                         )
+                        val foldSize = 14.dp.toPx()
+                        val fold = Path().apply {
+                            moveTo(size.width - foldSize, 0f)
+                            lineTo(size.width, 0f)
+                            lineTo(size.width, foldSize)
+                            close()
+                        }
+                        drawPath(fold, color = cornerAccent)
                     }
                 }
                 .border(1.dp, borderColor, shape)

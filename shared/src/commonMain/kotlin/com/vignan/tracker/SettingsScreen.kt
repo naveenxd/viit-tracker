@@ -486,7 +486,7 @@ private fun ThemeField(
             expanded = expanded,
             onDismissRequest = { expanded = false },
             containerColor = TrackerColors.SurfaceElevated,
-            shape = RoundedCornerShape(10.dp),
+            shape = RoundedCornerShape(lookSpecOf(LocalAppLook.current).insetRadius),
             border = BorderStroke(1.dp, TrackerColors.HairlineBorderLight),
             offset = DpOffset(0.dp, 0.dp),
             modifier = Modifier.width(menuWidth)
@@ -751,13 +751,14 @@ private fun TargetAttendanceRow(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
+            val chipShape = RoundedCornerShape(lookSpecOf(LocalAppLook.current).insetRadius)
             TARGET_PCT_OPTIONS.forEach { option ->
                 val selected = option == target
                 Box(
                     modifier = Modifier
                         .weight(1f)
                         .height(34.dp)
-                        .clip(RoundedCornerShape(7.dp))
+                        .clip(chipShape)
                         .background(
                             if (selected) TrackerColors.PrimaryWhite
                             else TrackerColors.SurfaceElevated
@@ -766,7 +767,7 @@ private fun TargetAttendanceRow(
                             1.dp,
                             if (selected) TrackerColors.PrimaryWhite
                             else TrackerColors.HairlineBorderLight,
-                            RoundedCornerShape(7.dp)
+                            chipShape
                         )
                         .pressClickable { onSelect(option) },
                     contentAlignment = Alignment.Center
@@ -829,13 +830,14 @@ private fun WidgetLayoutRow(selected: WidgetLayout, onSelect: (WidgetLayout) -> 
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
+            val chipShape = RoundedCornerShape(lookSpecOf(LocalAppLook.current).insetRadius)
             WidgetLayout.entries.forEach { layout ->
                 val active = layout == selected
                 Box(
                     modifier = Modifier
                         .weight(1f)
                         .height(34.dp)
-                        .clip(RoundedCornerShape(7.dp))
+                        .clip(chipShape)
                         .background(
                             if (active) TrackerColors.PrimaryWhite
                             else TrackerColors.SurfaceElevated
@@ -844,7 +846,7 @@ private fun WidgetLayoutRow(selected: WidgetLayout, onSelect: (WidgetLayout) -> 
                             1.dp,
                             if (active) TrackerColors.PrimaryWhite
                             else TrackerColors.HairlineBorderLight,
-                            RoundedCornerShape(7.dp)
+                            chipShape
                         )
                         .pressClickable { onSelect(layout) },
                     contentAlignment = Alignment.Center
