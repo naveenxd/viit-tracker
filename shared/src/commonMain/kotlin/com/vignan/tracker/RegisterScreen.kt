@@ -156,12 +156,15 @@ fun RegisterScreen(
             RegisterViewSelector(selected = view, onSelect = { view = it })
             if (showShare && register != null) {
                 ShareSheet(
-                    title = "Register",
+                    title = if (view == RegisterView.PARSED) "Register" else "Register matrix",
                     subtitle = register!!.latestDate.takeIf { it.isNotBlank() }?.let { "Latest entry  $it" } ?: "Day-by-day history",
-                    fileBase = "register",
+                    fileBase = if (view == RegisterView.PARSED) "register-parsed" else "register-matrix",
                     csvText = registerCsv(register!!),
                     jsonText = registerJson(register!!),
-                    pdfLines = registerPdfLines(register!!),
+                    buildPdf = {
+                        if (view == RegisterView.PARSED) registerParsedPdf(register!!)
+                        else registerRawMatrixPdf(register!!)
+                    },
                     onDismiss = { showShare = false }
                 )
             }

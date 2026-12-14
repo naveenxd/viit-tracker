@@ -67,7 +67,7 @@ internal fun ShareSheet(
     fileBase: String,
     csvText: String,
     jsonText: String,
-    pdfLines: List<String> = emptyList(),
+    buildPdf: (() -> ByteArray)? = null,
     onDismiss: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
@@ -99,16 +99,14 @@ internal fun ShareSheet(
             ShareOptionRow("JSON — as file", "$fileBase.json — a real file") {
                 onDismiss(); shareFile(title, "$fileBase.json", "application/json", jsonText)
             }
-            if (pdfLines.isNotEmpty()) {
+            if (buildPdf != null) {
                 Spacer(modifier = Modifier.height(10.dp))
                 ShareOptionRow("PDF — as file", "$fileBase.pdf — printable report") {
                     if (generatingPdf) return@ShareOptionRow
                     generatingPdf = true
                     scope.launch {
                         try {
-                            val pdfBytes = withContext(Dispatchers.Default) {
-                                attendancePdf(title, subtitle, pdfLines)
-                            }
+                            val pdfBytes = withContext(Dispatchers.Default) { buildPdf() }
                             shareBinaryFile(title, "$fileBase.pdf", "application/pdf", pdfBytes)
                             onDismiss()
                         } finally {
