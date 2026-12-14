@@ -1,5 +1,6 @@
 package com.vignan.tracker
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -72,6 +73,7 @@ internal fun ShareSheet(
 ) {
     val scope = rememberCoroutineScope()
     var generatingPdf by remember { mutableStateOf(false) }
+    var expandedFormat by remember { mutableStateOf<ShareFormat?>(null) }
     TrackerSheet(onDismiss = onDismiss) {
         Column(
             modifier = Modifier
@@ -84,43 +86,132 @@ internal fun ShareSheet(
             Text(subtitle, color = TrackerColors.TextSubtle, fontSize = 12.sp, fontFamily = FontFamily.SansSerif)
             Spacer(modifier = Modifier.height(16.dp))
 
-            ShareOptionRow("CSV — as text", "Plain text — opens in Excel or Sheets") {
-                onDismiss(); shareText(title, csvText)
-            }
-            Spacer(modifier = Modifier.height(10.dp))
-            ShareOptionRow("CSV — as file", "$fileBase.csv — a real file") {
-                onDismiss(); shareFile(title, "$fileBase.csv", "text/csv", csvText)
-            }
-            Spacer(modifier = Modifier.height(10.dp))
-            ShareOptionRow("JSON — as text", "Raw text — for backup or other apps") {
-                onDismiss(); shareText(title, jsonText)
-            }
-            Spacer(modifier = Modifier.height(10.dp))
-            ShareOptionRow("JSON — as file", "$fileBase.json — a real file") {
-                onDismiss(); shareFile(title, "$fileBase.json", "application/json", jsonText)
-            }
             if (buildPdf != null) {
-                Spacer(modifier = Modifier.height(10.dp))
-                ShareOptionRow("PDF — as file", "$fileBase.pdf — printable report") {
-                    if (generatingPdf) return@ShareOptionRow
-                    generatingPdf = true
-                    scope.launch {
-                        try {
-                            val pdfBytes = withContext(Dispatchers.Default) { buildPdf() }
-                            shareBinaryFile(title, "$fileBase.pdf", "application/pdf", pdfBytes)
-                            onDismiss()
-                        } finally {
-                            generatingPdf = false
+                ShareOptionRow(
+                    label = "PDF",
+                    hint = if (generatingPdf) "Generating $fileBase.pdf..." else "$fileBase.pdf · printable report",
+                    trailing = if (generatingPdf) "..." else "›",
+                    onClick = {
+                        if (generatingPdf) return@ShareOptionRow
+                        generatingPdf = true
+                        scope.launch {
+                            try {
+                                val pdfBytes = withContext(Dispatchers.Default) { buildPdf() }
+                                shareBinaryFile(title, "$fileBase.pdf", "application/pdf", pdfBytes)
+                                onDismiss()
+                            } finally {
+                                generatingPdf = false
+                            }
                         }
                     }
-                }
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+            }
+
+            ExpandableShareFormatCard(
+                label = "CSV",
+                hint = "Plain text or $fileBase.csv",
+                expanded = expandedFormat == ShareFormat.CSV,
+                onToggle = {
+                    expandedFormat = if (expandedFormat == ShareFormat.CSV) null else ShareFormat.CSV
+                },
+                onShareText = { onDismiss(); shareText(title, csvText) },
+                onShareFile = { onDismiss(); shareFile(title, "$fileBase.csv", "text/csv", csvText) },
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+            ExpandableShareFormatCard(
+                label = "JSON",
+                hint = "Raw text or $fileBase.json",
+                expanded = expandedFormat == ShareFormat.JSON,
+                onToggle = {
+                    expandedFormat = if (expandedFormat == ShareFormat.JSON) null else ShareFormat.JSON
+                },
+                onShareText = { onDismiss(); shareText(title, jsonText) },
+                onShareFile = { onDismiss(); shareFile(title, "$fileBase.json", "application/json", jsonText) },
+            )
+        }
+    }
+}
+
+private enum class ShareFormat { CSV, JSON }
+
+@Composable
+private fun ExpandableShareFormatCard(
+    label: String,
+    hint: String,
+    expanded: Boolean,
+    onToggle: () -> Unit,
+    onShareText: () -> Unit,
+    onShareFile: () -> Unit,
+) {
+    val iconShape = lookSpecOf(LocalAppLook.current).headerButtonShape
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .lookCard(tier = LookSurfaceTier.STANDARD)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .pressClickable { onToggle() }
+                .padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(34.dp)
+                    .clip(iconShape)
+                    .background(TrackerColors.SurfaceElevated)
+                    .border(1.dp, TrackerColors.HairlineBorder, iconShape),
+                contentAlignment = Alignment.Center
+            ) {
+                ShareGlyph()
+            }
+            Spacer(modifier = Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(label, color = TrackerColors.TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.SansSerif)
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(hint, color = TrackerColors.TextMuted, fontSize = 11.sp, fontFamily = FontFamily.Monospace)
+            }
+            Text(if (expanded) "−" else "+", color = TrackerColors.TextSubtle, fontSize = 18.sp, fontFamily = FontFamily.SansSerif)
+        }
+        AnimatedVisibility(visible = expanded) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 14.dp, end = 14.dp, bottom = 14.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                ShareModePill("As text", Modifier.weight(1f), onShareText)
+                ShareModePill("As file", Modifier.weight(1f), onShareFile)
             }
         }
     }
 }
 
 @Composable
-private fun ShareOptionRow(label: String, hint: String, onClick: () -> Unit) {
+private fun ShareModePill(label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(10.dp)
+    Box(
+        modifier = modifier
+            .clip(shape)
+            .background(TrackerColors.SurfaceElevated)
+            .border(1.dp, TrackerColors.HairlineBorder, shape)
+            .pressClickable { onClick() }
+            .padding(vertical = 10.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(label, color = TrackerColors.TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, fontFamily = FontFamily.SansSerif)
+    }
+}
+
+@Composable
+private fun ShareOptionRow(
+    label: String,
+    hint: String,
+    trailing: String = "›",
+    onClick: () -> Unit,
+) {
     val iconShape = lookSpecOf(LocalAppLook.current).headerButtonShape
     Row(
         modifier = Modifier
@@ -146,7 +237,7 @@ private fun ShareOptionRow(label: String, hint: String, onClick: () -> Unit) {
             Spacer(modifier = Modifier.height(2.dp))
             Text(hint, color = TrackerColors.TextMuted, fontSize = 11.sp, fontFamily = FontFamily.Monospace)
         }
-        Text("›", color = TrackerColors.TextSubtle, fontSize = 18.sp, fontFamily = FontFamily.SansSerif)
+        Text(trailing, color = TrackerColors.TextSubtle, fontSize = 18.sp, fontFamily = FontFamily.SansSerif)
     }
 }
 
