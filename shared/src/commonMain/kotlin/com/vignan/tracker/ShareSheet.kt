@@ -19,7 +19,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
@@ -62,6 +66,7 @@ internal fun ShareSheet(
     pdfLines: List<String> = emptyList(),
     onDismiss: () -> Unit,
 ) {
+    val scope = rememberCoroutineScope()
     TrackerSheet(onDismiss = onDismiss) {
         Column(
             modifier = Modifier
@@ -93,12 +98,12 @@ internal fun ShareSheet(
                 Spacer(modifier = Modifier.height(10.dp))
                 ShareOptionRow("PDF — as file", "$fileBase.pdf — printable report") {
                     onDismiss()
-                    shareBinaryFile(
-                        title,
-                        "$fileBase.pdf",
-                        "application/pdf",
-                        attendancePdf(title, subtitle, pdfLines)
-                    )
+                    scope.launch {
+                        val pdfBytes = withContext(Dispatchers.Default) {
+                            attendancePdf(title, subtitle, pdfLines)
+                        }
+                        shareBinaryFile(title, "$fileBase.pdf", "application/pdf", pdfBytes)
+                    }
                 }
             }
         }
@@ -107,17 +112,23 @@ internal fun ShareSheet(
 
 @Composable
 private fun ShareOptionRow(label: String, hint: String, onClick: () -> Unit) {
+    val iconShape = lookSpecOf(LocalAppLook.current).headerButtonShape
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(TrackerColors.SurfaceDark)
-            .border(1.dp, TrackerColors.HairlineBorder, RoundedCornerShape(12.dp))
+            .lookCard(tier = LookSurfaceTier.STANDARD)
             .pressClickable { onClick() }
             .padding(14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(modifier = Modifier.size(34.dp).clip(CircleShape).background(TrackerColors.SurfaceElevated).border(1.dp, TrackerColors.HairlineBorder, CircleShape), contentAlignment = Alignment.Center) {
+        Box(
+            modifier = Modifier
+                .size(34.dp)
+                .clip(iconShape)
+                .background(TrackerColors.SurfaceElevated)
+                .border(1.dp, TrackerColors.HairlineBorder, iconShape),
+            contentAlignment = Alignment.Center
+        ) {
             ShareGlyph()
         }
         Spacer(modifier = Modifier.width(12.dp))

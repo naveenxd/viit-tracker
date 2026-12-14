@@ -77,7 +77,7 @@ actual fun promptBiometric(title: String, onResult: (Boolean) -> Unit) {
     val prompt = BiometricPrompt(activity, executor, object : BiometricPrompt.AuthenticationCallback() {
         override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) { onResult(true) }
         override fun onAuthenticationError(errorCode: Int, errString: CharSequence) { onResult(false) }
-        override fun onAuthenticationFailed() { Unit }
+        override fun onAuthenticationFailed() {}
     })
     val info = BiometricPrompt.PromptInfo.Builder().setTitle(title)
         .setNegativeButtonText("Cancel").build()
