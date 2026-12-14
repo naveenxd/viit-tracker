@@ -49,17 +49,24 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate as rotateDraw
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
@@ -81,17 +88,16 @@ import androidx.compose.ui.unit.sp
  * the rest restyle the whole page: hero, backdrop, tabs and section cards.
  */
 enum class ProfileStyle(val id: String, val label: String, val tagline: String) {
-    CLASSIC("classic", "Classic", "The original card, tidied"),
+    CLASSIC("classic", "Classic", "Clean editorial card and crisp hairlines"),
     COVER("cover", "Cover", "Big banner with your name across it"),
     LANYARD("lanyard", "Lanyard ID", "A student ID hanging from its strap"),
     FLIP("flip", "Flip ID", "Tap the card to see your enrollment on the back"),
     WALLET("wallet", "Wallet pass", "A boarding-pass style ticket with a barcode"),
     HOLO("holo", "Holo card", "A collectible that catches the light as you tilt"),
-    POSTER("poster", "Poster", "Oversized type, loud and clean"),
-    AURORA("aurora", "Aurora", "Frosted glass over a slow-moving glow");
+    POSTER("poster", "Poster", "Oversized type, loud and clean");
 
     companion object {
-        /** Unknown or missing ids fall back to the original card. */
+        /** Unknown or missing ids (including retired styles) fall back to Classic. */
         fun fromId(id: String?): ProfileStyle = entries.firstOrNull { it.id == id } ?: CLASSIC
     }
 }
@@ -237,14 +243,13 @@ fun ProfileHero(
     when (style) {
         // The classic card lives in ProfileScreen; a preview draws a plain
         // approximation so the picker still has something honest to show.
-        ProfileStyle.CLASSIC -> ClassicPreviewHero(data, modifier)
+        ProfileStyle.CLASSIC -> ClassicHero(data, modifier, interactive)
         ProfileStyle.COVER -> CoverHero(data, modifier, interactive)
         ProfileStyle.LANYARD -> LanyardHero(data, modifier, interactive)
         ProfileStyle.FLIP -> FlipHero(data, modifier, interactive)
         ProfileStyle.WALLET -> WalletHero(data, modifier, interactive)
         ProfileStyle.HOLO -> HoloHero(data, modifier, active)
         ProfileStyle.POSTER -> PosterHero(data, modifier, interactive)
-        ProfileStyle.AURORA -> AuroraHero(data, modifier, active)
     }
 }
 
@@ -538,36 +543,201 @@ internal fun Modifier.diagonalHatch(color: Color, spacing: Dp = 16.dp): Modifier
 internal fun motionAnimates(): Boolean = AppSettings.motionEnabled
 
 // ============================================================================
-// Classic (preview-only stand-in; the live screen draws the original card)
+// Classic (refined editorial bento card, live + preview)
 // ============================================================================
 
 @Composable
-private fun ClassicPreviewHero(data: ProfileHeroData, modifier: Modifier) {
+private fun ClassicHero(data: ProfileHeroData, modifier: Modifier, interactive: Boolean) {
     val accent = attendanceAccent(data)
+    val progress = if (data.hasAttendance) (data.pct / 100.0).toFloat().coerceIn(0f, 1f) else 0f
+    val track = TrackerColors.HairlineBorderLight
+    val statusLabel = if (!data.hasAttendance) "SYNCING" else attendanceStatus(data.pct).label
+
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(TrackerColors.SurfaceCard)
-            .border(1.dp, TrackerColors.HairlineBorderLight, RoundedCornerShape(16.dp))
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+            .clip(RoundedCornerShape(20.dp))
+            .background(TrackerColors.SurfaceDark)
+            .border(1.dp, TrackerColors.HairlineBorder, RoundedCornerShape(20.dp))
+            .padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Monogram(data.initials, 56.dp, accent, ringWidth = 1.5.dp)
-            Spacer(Modifier.width(14.dp))
-            Column {
+        // Top status + semester strip
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(accent.copy(alpha = 0.14f))
+                    .border(1.dp, accent.copy(alpha = 0.35f), CircleShape)
+                    .padding(horizontal = 10.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Box(Modifier.size(6.dp).clip(CircleShape).background(accent))
                 Text(
-                    data.name, color = TrackerColors.TextPrimary, fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold, fontFamily = Sans, maxLines = 1,
+                    text = statusLabel,
+                    color = accent,
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.Bold,
+                    fontFamily = Mono,
+                    letterSpacing = 1.2.sp
+                )
+            }
+            Text(
+                text = listOfNotNull(
+                    data.semester.takeIf { it != "—" }?.uppercase(),
+                    data.entrance?.uppercase()
+                ).joinToString("  ·  ").ifBlank { "STUDENT" },
+                color = TrackerColors.TextMuted,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.SemiBold,
+                fontFamily = Mono,
+                letterSpacing = 1.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+
+        // Identity row: progress-ring monogram + name + roll
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(modifier = Modifier.size(68.dp), contentAlignment = Alignment.Center) {
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val stroke = 3.5.dp.toPx()
+                    val inset = stroke / 2f
+                    val arcSize = Size(size.width - stroke, size.height - stroke)
+                    drawArc(
+                        track, -90f, 360f, false, Offset(inset, inset), arcSize,
+                        style = Stroke(stroke)
+                    )
+                    drawArc(
+                        accent, -90f, 360f * progress, false, Offset(inset, inset), arcSize,
+                        style = Stroke(stroke, cap = StrokeCap.Round)
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .size(54.dp)
+                        .clip(CircleShape)
+                        .background(TrackerColors.SurfaceElevated),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = data.initials,
+                        color = TrackerColors.TextPrimary,
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Black,
+                        fontFamily = Sans
+                    )
+                }
+            }
+
+            Spacer(Modifier.width(14.dp))
+
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text(
+                    text = data.name,
+                    color = TrackerColors.TextPrimary,
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Black,
+                    fontFamily = Sans,
+                    maxLines = 2,
+                    lineHeight = 23.sp,
                     overflow = TextOverflow.Ellipsis
                 )
-                RollLine(data, interactive = false)
+                RollLine(data, interactive = interactive)
+                Text(
+                    text = data.courseLine,
+                    color = TrackerColors.TextSecondary,
+                    fontSize = 11.5.sp,
+                    fontFamily = Sans,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
         }
-        Text(data.courseLine, color = TrackerColors.TextSecondary, fontSize = 12.sp, fontFamily = Sans)
-        HeroTags(data)
-        HeroStatusStrip(data)
+
+        // Inset 3-column bento metric strip
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(14.dp))
+                .background(TrackerColors.SurfaceElevated)
+                .border(1.dp, TrackerColors.HairlineBorder, RoundedCornerShape(14.dp))
+                .padding(vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            ClassicStatCell(
+                label = "ATTENDANCE",
+                value = if (data.hasAttendance) formatPercentage(data.pct) else "—",
+                sub = if (data.hasAttendance) "${data.attended}/${data.held}" else "No data",
+                color = accent,
+                modifier = Modifier.weight(1f)
+            )
+            Box(Modifier.width(1.dp).height(34.dp).background(TrackerColors.HairlineBorderLight))
+            ClassicStatCell(
+                label = "BACKLOGS",
+                value = data.backlogs,
+                sub = if (data.backlogsClear) "Clear" else "Pending",
+                color = if (data.backlogsClear) TrackerColors.SafeEmerald else TrackerColors.DangerRose,
+                modifier = Modifier.weight(0.9f)
+            )
+            Box(Modifier.width(1.dp).height(34.dp).background(TrackerColors.HairlineBorderLight))
+            ClassicStatCell(
+                label = "FEE DUES",
+                value = if (data.isDue) data.dueLabel else "₹0",
+                sub = if (data.isDue) "Due" else "Settled",
+                color = if (data.isDue) TrackerColors.WarningAmber else TrackerColors.SafeEmerald,
+                modifier = Modifier.weight(1.1f)
+            )
+        }
+    }
+}
+
+@Composable
+private fun ClassicStatCell(
+    label: String,
+    value: String,
+    sub: String,
+    color: Color,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier.padding(horizontal = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+        Text(
+            text = label,
+            color = TrackerColors.TextMuted,
+            fontSize = 8.5.sp,
+            fontWeight = FontWeight.Bold,
+            fontFamily = Mono,
+            letterSpacing = 1.sp,
+            maxLines = 1
+        )
+        Text(
+            text = value,
+            color = color,
+            fontSize = 17.sp,
+            fontWeight = FontWeight.Black,
+            fontFamily = Sans,
+            maxLines = 1,
+            softWrap = false
+        )
+        Text(
+            text = sub,
+            color = TrackerColors.TextSubtle,
+            fontSize = 10.sp,
+            fontFamily = Mono,
+            maxLines = 1
+        )
     }
 }
 
@@ -1021,13 +1191,22 @@ private fun FlipHero(data: ProfileHeroData, modifier: Modifier, interactive: Boo
 @Composable
 private fun WalletHero(data: ProfileHeroData, modifier: Modifier, interactive: Boolean) {
     val accent = attendanceAccent(data)
-    val page = TrackerColors.PureBlack
     val dash = TrackerColors.HairlineBorderLight
     val progress = if (data.hasAttendance) (data.pct / 100.0).toFloat().coerceIn(0f, 1f) else 0f
     val track = TrackerColors.HairlineBorderLight
+    var tearCenterY by remember { mutableStateOf(-1f) }
+    val ticketShape = remember {
+        TicketCardShape(cornerRadius = 24.dp, notchRadius = 11.dp, notchY = { tearCenterY })
+    }
 
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Column(modifier = Modifier.fillMaxWidth().idCardFace(RoundedCornerShape(24.dp))) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(ticketShape)
+                .background(TrackerColors.SurfaceCard)
+                .border(1.dp, TrackerColors.HairlineBorderLight, ticketShape)
+        ) {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 18.dp),
                 horizontalArrangement = Arrangement.SpaceBetween
@@ -1071,25 +1250,8 @@ private fun WalletHero(data: ProfileHeroData, modifier: Modifier, interactive: B
 
             HeroTags(data, modifier = Modifier.padding(horizontal = 18.dp, vertical = 14.dp))
 
-            // Tear line with notches cut into the card edges.
-            Canvas(modifier = Modifier.fillMaxWidth().height(22.dp)) {
-                val y = size.height / 2
-                drawLine(
-                    dash, Offset(14.dp.toPx(), y), Offset(size.width - 14.dp.toPx(), y),
-                    strokeWidth = 2f,
-                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(14f, 10f))
-                )
-                drawCircle(page, 11.dp.toPx(), Offset(0f, y))
-                drawCircle(page, 11.dp.toPx(), Offset(size.width, y))
-                drawArc(
-                    dash, 270f, 180f, false, Offset(-11.dp.toPx(), y - 11.dp.toPx()),
-                    Size(22.dp.toPx(), 22.dp.toPx()), style = Stroke(1.5f)
-                )
-                drawArc(
-                    dash, 90f, 180f, false, Offset(size.width - 11.dp.toPx(), y - 11.dp.toPx()),
-                    Size(22.dp.toPx(), 22.dp.toPx()), style = Stroke(1.5f)
-                )
-            }
+            // Tear line positioned between the true C-cutouts of TicketCardShape.
+            TicketTearLine(onCenterY = { tearCenterY = it })
 
             Row(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 6.dp),

@@ -148,7 +148,7 @@ fun ProfileScreen(
     LazyColumn(
         state = listState,
         // Backdrop first, so it reaches under the status bar.
-        modifier = modifier.fillMaxSize().profileBackdrop(pageStyle).statusBarsPadding(),
+        modifier = modifier.fillMaxSize().appBackdrop(pageStyle).statusBarsPadding(),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 14.dp,
             bottom = 86.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
         ),
@@ -178,7 +178,7 @@ fun ProfileScreen(
             val heroData = remember(liveResponse) { profileHeroData(liveResponse) }
 
             Box(Modifier.onHeroLongPress(onPickStyle)) {
-            if (heroStyle != ProfileStyle.CLASSIC && heroData != null) {
+            if (heroData != null) {
                 ProfileHero(style = heroStyle, data = heroData)
             } else Column(
                 modifier = Modifier

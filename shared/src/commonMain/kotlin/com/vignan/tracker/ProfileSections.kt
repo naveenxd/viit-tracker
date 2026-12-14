@@ -104,7 +104,6 @@ internal fun ProfileBlocks(blocks: List<ProfileBlock>) {
             ProfileStyle.WALLET -> WalletBlock(block)
             ProfileStyle.HOLO -> HoloBlock(block)
             ProfileStyle.POSTER -> PosterBlock(index + 1, block)
-            ProfileStyle.AURORA -> AuroraBlock(block)
         }
     }
 }
@@ -344,7 +343,6 @@ private fun HoloBlock(block: ProfileBlock) = Column(
         )
         Box(line.background(Brush.horizontalGradient(listOf(TrackerColors.BorderFocused, Color.Transparent))))
     }
-    val shape = RoundedCornerShape(16.dp)
     gridRows(block.fields).forEach { row ->
         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             row.forEach { f ->
@@ -352,9 +350,7 @@ private fun HoloBlock(block: ProfileBlock) = Column(
                     Modifier
                         .weight(1f)
                         .fillMaxHeight()
-                        .clip(shape)
-                        .background(TrackerColors.SurfaceDark)
-                        .border(1.dp, Brush.linearGradient(edge()), shape)
+                        .lookCard(tier = LookSurfaceTier.STANDARD, cornerOverride = 16.dp, look = ProfileStyle.HOLO)
                         .padding(horizontal = 12.dp, vertical = 12.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterVertically)
@@ -390,35 +386,6 @@ private fun PosterBlock(number: Int, block: ProfileBlock) = Column(Modifier.fill
                 size = if (short) 30f else 18f,
                 weight = if (short) FontWeight.Black else FontWeight.Bold
             )
-        }
-    }
-}
-
-// ---------------------------------------------------------------- aurora: glowing timeline
-
-@Composable
-private fun AuroraBlock(block: ProfileBlock) = ProfileCard(title = block.title) {
-    val rail = TrackerColors.PrimaryWhite.copy(alpha = 0.18f)
-    val dot = TrackerColors.SafeEmerald
-    Column {
-        block.fields.forEachIndexed { index, f ->
-            val last = index == block.fields.lastIndex
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .drawBehind {
-                        val x = 5.dp.toPx()
-                        val y = 7.dp.toPx()
-                        if (!last) drawLine(rail, Offset(x, y), Offset(x, size.height + y), 2f)
-                        drawCircle(dot.copy(alpha = 0.25f), 6.dp.toPx(), Offset(x, y))
-                        drawCircle(dot, 2.5.dp.toPx(), Offset(x, y))
-                    }
-                    .padding(start = 24.dp, bottom = if (last) 0.dp else 14.dp),
-                verticalArrangement = Arrangement.spacedBy(3.dp)
-            ) {
-                Label(f.label)
-                Value(f, size = 15f, weight = FontWeight.SemiBold)
-            }
         }
     }
 }
@@ -487,7 +454,7 @@ internal fun ProfileFeeSummary(due: String, payable: String, paid: String, isDue
             split()
         }
 
-        ProfileStyle.HOLO, ProfileStyle.AURORA -> ProfileCard(title = null) {
+        ProfileStyle.HOLO -> ProfileCard(title = null) {
             val track = TrackerColors.HairlineBorderLight
             val ring = TrackerColors.SafeEmerald
             Box(Modifier.size(210.dp).align(Alignment.CenterHorizontally), contentAlignment = Alignment.Center) {

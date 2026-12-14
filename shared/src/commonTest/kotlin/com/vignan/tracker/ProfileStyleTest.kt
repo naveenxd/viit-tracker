@@ -10,6 +10,7 @@ class ProfileStyleTest {
     fun unknownOrMissingIdFallsBackToClassic() {
         assertEquals(ProfileStyle.CLASSIC, ProfileStyle.fromId(null))
         assertEquals(ProfileStyle.CLASSIC, ProfileStyle.fromId("nope"))
+        assertEquals(ProfileStyle.CLASSIC, ProfileStyle.fromId("aurora"))
     }
 
     @Test

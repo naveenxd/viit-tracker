@@ -235,10 +235,9 @@ private fun Overview(style: ProfileStyle, marks: MarksInfo) {
             statRow(Mono)
         }
 
-        ProfileStyle.HOLO, ProfileStyle.AURORA -> ProfileCard(title = null) {
+        ProfileStyle.HOLO -> ProfileCard(title = null) {
             val track = TrackerColors.HairlineBorderLight
-            val fill = if (style == ProfileStyle.HOLO) Brush.sweepGradient(listOf(Teal, Silver, Teal))
-            else Brush.sweepGradient(listOf(TrackerColors.SafeEmerald, TrackerColors.SafeEmerald))
+            val fill = Brush.sweepGradient(listOf(Teal, Silver, Teal))
             val share = ((cgpa.toFloatOrNull() ?: 0f) / 10f).coerceIn(0f, 1f)
             Column(
                 Modifier.align(Alignment.CenterHorizontally).size(170.dp).drawBehind {
@@ -287,7 +286,7 @@ private fun Trend(style: ProfileStyle, views: List<SemesterView>, current: Semes
     ProfileCard(title = "SEMESTERS") {
         val shape = when (style) {
             ProfileStyle.COVER, ProfileStyle.POSTER, ProfileStyle.FLIP -> RoundedCornerShape(0.dp)
-            ProfileStyle.LANYARD, ProfileStyle.AURORA -> RoundedCornerShape(14.dp)
+            ProfileStyle.LANYARD -> RoundedCornerShape(14.dp)
             else -> RoundedCornerShape(6.dp)
         }
         val font = if (style == ProfileStyle.WALLET || style == ProfileStyle.FLIP || style == ProfileStyle.LANYARD) Mono else Sans
@@ -298,9 +297,6 @@ private fun Trend(style: ProfileStyle, views: List<SemesterView>, current: Semes
                 val fill = when {
                     !on -> Brush.verticalGradient(listOf(TrackerColors.SurfaceElevated, TrackerColors.SurfaceElevated))
                     style == ProfileStyle.HOLO -> Brush.verticalGradient(listOf(Teal, Silver))
-                    style == ProfileStyle.AURORA -> Brush.verticalGradient(
-                        listOf(TrackerColors.SafeEmerald, TrackerColors.SafeEmerald.copy(alpha = 0.25f))
-                    )
                     else -> Brush.verticalGradient(listOf(TrackerColors.PrimaryWhite, TrackerColors.PrimaryWhite))
                 }
                 Column(
@@ -378,7 +374,6 @@ private fun SemesterBlock(style: ProfileStyle, view: SemesterView) {
         ProfileStyle.WALLET -> card(Mono) { WalletTable(view.subjects) }
         ProfileStyle.HOLO -> card { Grid(view.subjects, 3) { s, m -> HoloSubject(s, m) } }
         ProfileStyle.POSTER -> open(34f) { view.subjects.forEach { PosterSubject(it) } }
-        ProfileStyle.AURORA -> card { view.subjects.forEach { AuroraSubject(it) } }
     }
 }
 
@@ -532,36 +527,6 @@ private fun PosterSubject(s: SubjectView) {
 }
 
 /** A subject with its attendance drawn as a thin glowing track. */
-@Composable
-private fun AuroraSubject(s: SubjectView) = Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-    val color = gradeColor(s.grade)
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
-            Words(s.name, 14f, weight = FontWeight.SemiBold)
-            Words(s.detail(), 10f, color = s.detailColor())
-        }
-        Box(
-            Modifier.size(40.dp).drawBehind {
-                drawCircle(color.copy(alpha = 0.18f))
-                drawCircle(color.copy(alpha = 0.5f), style = Stroke(1.dp.toPx()))
-            },
-            contentAlignment = Alignment.Center
-        ) {
-            Words(s.grade ?: "—", 15f, color = color, weight = FontWeight.Black)
-        }
-    }
-    s.attendance?.let { a ->
-        Box(Modifier.fillMaxWidth().height(3.dp).clip(CircleShape).background(TrackerColors.HairlineBorderLight)) {
-            Box(
-                Modifier
-                    .fillMaxWidth((a.percentage / 100.0).toFloat().coerceIn(0f, 1f))
-                    .fillMaxHeight()
-                    .background(s.detailColor())
-            )
-        }
-    }
-}
-
 // ---------------------------------------------------------------- classes without a grade
 
 @OptIn(ExperimentalLayoutApi::class)

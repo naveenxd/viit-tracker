@@ -22,9 +22,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.State
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -53,91 +54,9 @@ internal val LocalProfileStyle = staticCompositionLocalOf { ProfileStyle.CLASSIC
 private val Teal = Color(0xFF5EEAD4)
 private val Silver = Color(0xFFCBD2DC)
 
-/** Full-page texture behind the profile. Drawn only, never intercepts touches. */
+/** Full-page texture behind the profile. Delegates to the app-wide backdrop. */
 @Composable
-internal fun Modifier.profileBackdrop(style: ProfileStyle): Modifier {
-    val line = TrackerColors.HairlineBorder
-    val ink = TrackerColors.PrimaryWhite
-    val good = TrackerColors.SafeEmerald
-    // Read inside the draw lambda only, so the drift never recomposes the page.
-    val drift: State<Float> = if (style == ProfileStyle.AURORA && AppSettings.motionEnabled) {
-        rememberInfiniteTransition(label = "pageAurora").animateFloat(
-            initialValue = 0f,
-            targetValue = 1f,
-            animationSpec = infiniteRepeatable(tween(14000, easing = LinearEasing), RepeatMode.Reverse),
-            label = "pageAuroraDrift"
-        )
-    } else remember { mutableStateOf(0.5f) }
-
-    // drawBehind is unclipped, so rings and rotated bands would spill past the page.
-    val page = clipToBounds()
-    return when (style) {
-        ProfileStyle.CLASSIC -> this
-        ProfileStyle.COVER -> page.diagonalHatch(line, 18.dp)
-        // Woven weave, like the strap the card hangs from.
-        ProfileStyle.LANYARD -> page.diagonalHatch(line.copy(alpha = 0.5f), 7.dp)
-        ProfileStyle.FLIP -> page.drawBehind {
-            val center = Offset(size.width, 0f)
-            var r = 40.dp.toPx()
-            while (r < size.height) {
-                drawCircle(line, r, center, style = Stroke(2f))
-                r += 28.dp.toPx()
-            }
-        }
-        ProfileStyle.WALLET -> page.drawBehind {
-            val step = 18.dp.toPx()
-            val dot = 1.2.dp.toPx()
-            var y = step / 2
-            while (y < size.height) {
-                var x = step / 2
-                while (x < size.width) {
-                    drawCircle(ink.copy(alpha = 0.09f), dot, Offset(x, y))
-                    x += step
-                }
-                y += step
-            }
-        }
-        ProfileStyle.HOLO -> page.drawBehind {
-            drawRect(
-                Brush.linearGradient(
-                    listOf(Teal.copy(alpha = 0.09f), Color.Transparent, Silver.copy(alpha = 0.07f), Color.Transparent, Teal.copy(alpha = 0.07f)),
-                    start = Offset.Zero,
-                    end = Offset(size.width, size.height)
-                )
-            )
-            val center = Offset(size.width * 0.5f, size.height * 0.28f)
-            var r = 30.dp.toPx()
-            while (r < size.height * 0.8f) {
-                drawCircle(Silver.copy(alpha = 0.08f), r, center, style = Stroke(1.5f))
-                r += 20.dp.toPx()
-            }
-        }
-        ProfileStyle.POSTER -> page.drawBehind {
-            rotate(-8f) {
-                listOf(0.30f to 70.dp, 0.72f to 36.dp).forEach { (at, height) ->
-                    drawRect(
-                        ink.copy(alpha = 0.04f),
-                        Offset(-size.width, size.height * at),
-                        Size(size.width * 3, height.toPx())
-                    )
-                }
-            }
-        }
-        ProfileStyle.AURORA -> page.drawBehind {
-            val v = drift.value
-            fun glow(color: Color, x: Float, y: Float, radius: Float) {
-                val center = Offset(size.width * x, size.height * y)
-                drawCircle(
-                    Brush.radialGradient(listOf(color, Color.Transparent), center, radius),
-                    radius, center
-                )
-            }
-            glow(good.copy(alpha = 0.20f), 0.15f + 0.35f * v, 0.12f, size.width * 0.9f)
-            glow(ink.copy(alpha = 0.09f), 0.95f - 0.35f * v, 0.45f, size.width * 0.8f)
-            glow(good.copy(alpha = 0.12f), 0.30f + 0.40f * v, 0.82f, size.width * 0.9f)
-        }
-    }
-}
+internal fun Modifier.profileBackdrop(style: ProfileStyle): Modifier = appBackdrop(style)
 
 /**
  * A section of the profile page. [title] is null for cards that bring their own
@@ -152,41 +71,26 @@ internal fun ProfileCard(
 ) {
     val style = LocalProfileStyle.current
     val base = modifier.fillMaxWidth()
-    fun surface(radius: Dp, color: Color, border: Color): Modifier {
-        val shape = RoundedCornerShape(radius)
-        return base.clip(shape).background(color).border(1.dp, border, shape)
+    var tearCenterY by remember { mutableStateOf(-1f) }
+    val ticketShape = remember {
+        TicketCardShape(cornerRadius = 22.dp, notchRadius = 9.dp, notchY = { tearCenterY })
     }
 
-    val frame = when (style) {
-        ProfileStyle.CLASSIC -> surface(12.dp, TrackerColors.SurfaceDark, TrackerColors.HairlineBorder)
-        ProfileStyle.COVER -> surface(22.dp, TrackerColors.SurfaceCard, TrackerColors.HairlineBorderLight)
-        ProfileStyle.LANYARD -> base.idCardFace(RoundedCornerShape(26.dp))
-        ProfileStyle.FLIP -> base.idCardFace(RoundedCornerShape(18.dp))
-        ProfileStyle.WALLET -> base.idCardFace(RoundedCornerShape(24.dp))
-        ProfileStyle.HOLO -> {
-            val shape = RoundedCornerShape(20.dp)
-            base.clip(shape).background(TrackerColors.SurfaceDark).border(
-                1.5.dp,
-                Brush.linearGradient(
-                    listOf(Silver.copy(alpha = 0.6f), Color.Transparent, Teal.copy(alpha = 0.6f), Color.Transparent, Silver.copy(alpha = 0.4f))
-                ),
-                shape
-            )
-        }
+    val frame = when {
         // No box at all: a heavy rule and the type do the work.
-        ProfileStyle.POSTER -> base.drawBehind {
+        style == ProfileStyle.POSTER -> base.drawBehind {
             drawRect(TrackerColors.PrimaryWhite, size = Size(size.width, 3.dp.toPx()))
         }
-        ProfileStyle.AURORA -> surface(
-            24.dp,
-            TrackerColors.PrimaryWhite.copy(alpha = 0.06f),
-            TrackerColors.PrimaryWhite.copy(alpha = 0.12f)
-        )
+        style == ProfileStyle.WALLET && title != null -> base
+            .clip(ticketShape)
+            .background(TrackerColors.SurfaceDark)
+            .border(1.dp, TrackerColors.HairlineBorderLight, ticketShape)
+        else -> base.lookCard(tier = LookSurfaceTier.STANDARD, look = style)
     }
     val side = if (style == ProfileStyle.POSTER) 0.dp else padding
 
     Column(frame) {
-        if (title != null) CardHeading(style, title)
+        if (title != null) CardHeading(style, title, onWalletTearCenterY = { tearCenterY = it })
         Column(
             modifier = Modifier.padding(
                 start = side,
@@ -201,7 +105,11 @@ internal fun ProfileCard(
 }
 
 @Composable
-private fun CardHeading(style: ProfileStyle, title: String) {
+private fun CardHeading(
+    style: ProfileStyle,
+    title: String,
+    onWalletTearCenterY: (Float) -> Unit = {},
+) {
     @Composable
     fun heading(
         modifier: Modifier = Modifier,
@@ -264,25 +172,13 @@ private fun CardHeading(style: ProfileStyle, title: String) {
             }
         }
 
-        // Ticket stub: heading, then a tear line notched into both edges.
+        // Ticket stub: heading, then a tear line aligned with TicketCardShape's C-cutouts.
         ProfileStyle.WALLET -> Column {
             heading(
                 Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp),
                 size = 10f, spacing = 2f, color = TrackerColors.TextMuted, font = FontFamily.Monospace
             )
-            val page = TrackerColors.PureBlack
-            val dash = TrackerColors.HairlineBorderLight
-            Canvas(Modifier.fillMaxWidth().height(22.dp)) {
-                val y = size.height / 2
-                drawLine(
-                    dash, Offset(14.dp.toPx(), y), Offset(size.width - 14.dp.toPx(), y),
-                    strokeWidth = 2f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(14f, 10f))
-                )
-                listOf(0f, size.width).forEach { x ->
-                    drawCircle(page, 9.dp.toPx(), Offset(x, y))
-                    drawCircle(dash, 9.dp.toPx(), Offset(x, y), style = Stroke(1.5f))
-                }
-            }
+            TicketTearLine(onCenterY = onWalletTearCenterY)
         }
 
         ProfileStyle.HOLO -> Column(
@@ -300,11 +196,6 @@ private fun CardHeading(style: ProfileStyle, title: String) {
             Modifier.padding(top = 14.dp),
             size = 28f, spacing = -1f, color = TrackerColors.TextPrimary, weight = FontWeight.Black
         )
-
-        ProfileStyle.AURORA -> heading(
-            Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 18.dp),
-            size = 12f, spacing = 1.5f, color = TrackerColors.TextPrimary, align = TextAlign.Center
-        )
     }
 }
 
@@ -314,18 +205,13 @@ internal fun ProfileTabs(active: ProfileSection, onSelect: (ProfileSection) -> U
     val style = LocalProfileStyle.current
     // Styles without a track put the selection straight on the page.
     val underline = style == ProfileStyle.COVER || style == ProfileStyle.POSTER
-    val round = style == ProfileStyle.LANYARD || style == ProfileStyle.AURORA || style == ProfileStyle.HOLO
+    val round = style == ProfileStyle.LANYARD || style == ProfileStyle.HOLO
     val inverted = style == ProfileStyle.WALLET || style == ProfileStyle.LANYARD
     val outer = if (round) CircleShape else RoundedCornerShape(if (style == ProfileStyle.WALLET) 14.dp else 8.dp)
     val inner = if (round) CircleShape else RoundedCornerShape(if (style == ProfileStyle.WALLET) 11.dp else 6.dp)
 
     val track = when {
         underline || style == ProfileStyle.FLIP -> Modifier
-        style == ProfileStyle.AURORA -> Modifier
-            .clip(outer)
-            .background(TrackerColors.PrimaryWhite.copy(alpha = 0.06f))
-            .border(1.dp, TrackerColors.PrimaryWhite.copy(alpha = 0.12f), outer)
-            .padding(3.dp)
         else -> Modifier
             .clip(outer)
             .background(TrackerColors.SurfaceDark)

@@ -117,7 +117,8 @@ private fun ProfilePagePreview(
         val scale = (maxWidth / PREVIEW_LAYOUT_WIDTH).coerceAtMost(1f) * 0.92f
         CompositionLocalProvider(
             LocalDensity provides Density(density.density * scale, density.fontScale),
-            LocalProfileStyle provides style
+            LocalProfileStyle provides style,
+            LocalAppLook provides style
         ) {
             Column(
                 modifier = Modifier
@@ -176,7 +177,7 @@ internal fun ProfileStyleSheet(
 
         Column(modifier = Modifier.fillMaxWidth().fillMaxHeight(0.92f)) {
             Text(
-                "Profile style", color = TrackerColors.TextPrimary, fontSize = 20.sp,
+                "App look", color = TrackerColors.TextPrimary, fontSize = 20.sp,
                 fontWeight = FontWeight.Black, fontFamily = FontFamily.SansSerif,
                 modifier = Modifier.padding(horizontal = 22.dp)
             )

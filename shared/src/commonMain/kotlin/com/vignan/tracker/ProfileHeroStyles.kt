@@ -1,13 +1,5 @@
 package com.vignan.tracker
 
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -55,7 +47,6 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.rotate as rotateDraw
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.semantics.contentDescription
@@ -217,21 +208,19 @@ private fun Modifier.drawWithTiltFoil(
             radius = w * 0.75f
         )
     )
-    // Metallic edge: a sweep gradient turned by the horizontal tilt.
+    // Static crisp metallic edge — no rotating square overlay.
     val radius = 24.dp.toPx()
-    rotateDraw(degrees = t.x * 70f + t.y * 30f, pivot = Offset(w / 2, h / 2)) {
-        drawRoundRect(
-            brush = Brush.sweepGradient(
-                listOf(
-                    HoloSilver.copy(alpha = 0.55f), Color.Transparent, HoloTeal.copy(alpha = 0.35f),
-                    Color.Transparent, HoloSilver.copy(alpha = 0.55f)
-                ),
-                center = Offset(w / 2, h / 2)
-            ),
-            cornerRadius = CornerRadius(radius),
-            style = Stroke(1.5.dp.toPx())
-        )
-    }
+    drawRoundRect(
+        brush = Brush.linearGradient(
+            listOf(
+                HoloSilver.copy(alpha = 0.40f),
+                HoloTeal.copy(alpha = 0.25f),
+                HoloSilver.copy(alpha = 0.18f),
+            )
+        ),
+        cornerRadius = CornerRadius(radius),
+        style = Stroke(1.2.dp.toPx())
+    )
 }
 
 @Composable
@@ -364,98 +353,5 @@ private fun PosterFigure(label: String, value: String, caption: String, color: C
             fontFamily = Sans, maxLines = 1, softWrap = false
         )
         Text(caption, color = TrackerColors.TextMuted, fontSize = 11.sp, fontFamily = Sans)
-    }
-}
-
-// ============================================================================
-// Aurora
-// ============================================================================
-
-/**
- * Frosted card over a slow glow. Restrained on purpose: one avatar ring, one
- * hairline border, no floating extras. The glow only drifts while [active] and
- * motion is on.
- */
-@Composable
-fun AuroraHero(data: ProfileHeroData, modifier: Modifier, active: Boolean) {
-    val accent = attendanceAccent(data)
-    val drift = if (active && motionAnimates()) {
-        val transition = rememberInfiniteTransition(label = "aurora")
-        val v by transition.animateFloat(
-            initialValue = 0f,
-            targetValue = 1f,
-            animationSpec = infiniteRepeatable(tween(14000, easing = LinearEasing), RepeatMode.Reverse),
-            label = "auroraDrift"
-        )
-        v
-    } else 0.5f
-
-    val glowA = TrackerColors.SafeEmerald
-    val glowB = TrackerColors.PrimaryAccent
-
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(28.dp))
-            .background(TrackerColors.SurfaceDark)
-            .border(1.dp, TrackerColors.HairlineBorderLight, RoundedCornerShape(28.dp))
-            .drawBehind {
-                val w = size.width
-                val h = size.height
-                drawCircle(
-                    Brush.radialGradient(
-                        listOf(glowA.copy(alpha = 0.22f), Color.Transparent),
-                        center = Offset(w * (0.2f + 0.25f * drift), h * 0.1f), radius = w * 0.75f
-                    ),
-                    radius = w * 0.75f, center = Offset(w * (0.2f + 0.25f * drift), h * 0.1f)
-                )
-                drawCircle(
-                    Brush.radialGradient(
-                        listOf(glowB.copy(alpha = 0.10f), Color.Transparent),
-                        center = Offset(w * (0.95f - 0.25f * drift), h * 0.35f), radius = w * 0.6f
-                    ),
-                    radius = w * 0.6f, center = Offset(w * (0.95f - 0.25f * drift), h * 0.35f)
-                )
-            }
-            .padding(18.dp)
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 34.dp)
-                .clip(RoundedCornerShape(22.dp))
-                .background(TrackerColors.PrimaryWhite.copy(alpha = 0.06f))
-                .border(1.dp, TrackerColors.PrimaryWhite.copy(alpha = 0.12f), RoundedCornerShape(22.dp))
-                .padding(start = 18.dp, end = 18.dp, top = 52.dp, bottom = 18.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Text(
-                data.name, color = TrackerColors.TextPrimary, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold,
-                fontFamily = Sans, textAlign = TextAlign.Center, maxLines = 2, lineHeight = 25.sp
-            )
-            Text(
-                buildString {
-                    append(data.rollNo)
-                    data.admissionNo?.let { append("  ·  ADM $it") }
-                },
-                color = TrackerColors.TextSecondary, fontSize = 12.sp, fontFamily = Mono, textAlign = TextAlign.Center
-            )
-            Text(
-                data.courseLine, color = TrackerColors.TextMuted, fontSize = 12.sp, fontFamily = Sans,
-                textAlign = TextAlign.Center, maxLines = 2
-            )
-            HeroTags(
-                data, arrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
-                modifier = Modifier.fillMaxWidth()
-            )
-            Spacer(Modifier.height(4.dp))
-            HeroStatusStrip(data)
-        }
-        Monogram(
-            initials = data.initials, size = 84.dp, ring = accent, ringWidth = 2.dp,
-            background = TrackerColors.SurfaceCard,
-            modifier = Modifier.align(Alignment.TopCenter)
-        )
     }
 }
