@@ -61,6 +61,8 @@ permission only when you enable one, never at cold start.
 - The app talks to the configured attendance service; it does not scrape the
   portal directly from your phone.
 
+See [PRIVACY.md](PRIVACY.md) for the full privacy policy.
+
 ## Install
 
 1. Download the latest APK from
@@ -140,8 +142,6 @@ Keep `VERSION_CODE` strictly increasing and never reuse a code on Play.
 - WorkManager for background refresh and alerts
 - Gradle wrapper, AGP 9
 
-Android only by design: the audience is VIIT students on Android.
-
 ## Project layout
 
 ```text
@@ -153,13 +153,13 @@ changelog/    per-release "what's new" notes
 
 ## Contributing
 
-Bug reports and pull requests are welcome. Run the unit tests before opening a
-PR, and keep widget/notification behavior covered when you change it.
+Bug reports and pull requests are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md).
+Run the unit tests before opening a PR, and keep widget and notification
+behavior covered when you change it.
 
 ## License
 
-No license file is present yet. Treat the code as all rights reserved until
-one is added.
+Licensed under the [MIT License](LICENSE).
 
 ## Disclaimer
 
