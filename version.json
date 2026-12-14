@@ -1,31 +1,46 @@
 {
-  "latest_version": "1.4.1",
-  "latest_build": 9,
-  "apk_build": 9,
-  "apk_url": "https://github.com/naveenxd/viit-tracker/releases/download/v1.4.1/viit-tracker-1.4.1.apk",
+  "latest_version": "1.5.0",
+  "latest_build": 11,
+  "apk_build": 11,
+  "apk_url": "https://github.com/naveenxd/viit-tracker/releases/download/v1.5.0/viit-tracker-1.5.0.apk",
   "apk_urls": {
-    "arm64-v8a": "https://github.com/naveenxd/viit-tracker/releases/download/v1.4.1/viit-tracker-1.4.1-arm64-v8a.apk",
-    "armeabi-v7a": "https://github.com/naveenxd/viit-tracker/releases/download/v1.4.1/viit-tracker-1.4.1-armeabi-v7a.apk",
-    "x86_64": "https://github.com/naveenxd/viit-tracker/releases/download/v1.4.1/viit-tracker-1.4.1-x86_64.apk"
+    "arm64-v8a": "https://github.com/naveenxd/viit-tracker/releases/download/v1.5.0/viit-tracker-1.5.0-arm64-v8a.apk",
+    "armeabi-v7a": "https://github.com/naveenxd/viit-tracker/releases/download/v1.5.0/viit-tracker-1.5.0-armeabi-v7a.apk",
+    "x86_64": "https://github.com/naveenxd/viit-tracker/releases/download/v1.5.0/viit-tracker-1.5.0-x86_64.apk"
   },
   "apk_builds": {
-    "arm64-v8a": 9,
-    "armeabi-v7a": 9,
-    "x86_64": 9
+    "arm64-v8a": 11,
+    "armeabi-v7a": 11,
+    "x86_64": 11
   },
   "sha256": {
-    "arm64-v8a": "9e91ac317774e74e16e1d05dbc89afcd1d59ccbf74b9a257bd086484264635f6",
-    "armeabi-v7a": "8d2824e86c9a1a9128f993c436ca5fb2feb544eaf0cc3e056bfdd585bcfa6e1f",
-    "x86_64": "40c384b1265fb129d92c325f9e94a06eb1b452574199adb5a4e74df74f69a9d4",
-    "universal": "42b1f09b12e4d8034fdd57c8adf6d3cdf33177bca823bd686a4bc5ecd7fffea9"
+    "arm64-v8a": "e4018851de6f91fdc18043981dab04fe772790e49332446244755b694f0bbf50",
+    "armeabi-v7a": "1dc866f297b1163e8eeb95ef6fc6870d1520439d45de563c9e658b86a867927c",
+    "x86_64": "19b70dd34168625ab31bc494a385530b7bcb5032e6a0998deb39dd506a692fa9",
+    "universal": "47a07e15b7a1a6e2e46a162bc6f01c46173290de52e2fb2d7516e2bb875f4788"
   },
   "changelog": [
-    "Fixed the profile badges wrapping badly on narrower screens",
-    "Register day badges now count periods instead of subjects",
-    "Home widget shows today's periods again at smaller sizes"
+    "App-wide look engine: Classic, Cover, Lanyard ID, Flip ID, Wallet pass, Holo card, and Poster now restyle every screen, login, sheets, and the home widget",
+    "Redesigned the Classic profile card, fixed Wallet ticket C-cutouts, and refined Holo and Flip cards",
+    "Added PDF export for Attendance Report and Day-by-Day Register, and fixed file sharing",
+    "Added data freshness indicators, cache TTL, configurable widget layout (Full / Standard / Minimal), and opt-in Morning Digest notifications",
+    "Hardened biometric profile lock to fail closed, added APK signer verification for updates, and moved session state into AttendanceViewModel",
+    "Improved performance by offloading PDF export generation off the main thread and caching custom draw paths"
   ],
   "force_update": false,
   "history": [
+    {
+      "version": "1.5.0",
+      "build": 11,
+      "changelog": [
+        "App-wide look engine: Classic, Cover, Lanyard ID, Flip ID, Wallet pass, Holo card, and Poster now restyle every screen, login, sheets, and the home widget",
+        "Redesigned the Classic profile card, fixed Wallet ticket C-cutouts, and refined Holo and Flip cards",
+        "Added PDF export for Attendance Report and Day-by-Day Register, and fixed file sharing",
+        "Added data freshness indicators, cache TTL, configurable widget layout (Full / Standard / Minimal), and opt-in Morning Digest notifications",
+        "Hardened biometric profile lock to fail closed, added APK signer verification for updates, and moved session state into AttendanceViewModel",
+        "Improved performance by offloading PDF export generation off the main thread and caching custom draw paths"
+      ]
+    },
     {
       "version": "1.4.1",
       "build": 9,
