@@ -43,7 +43,7 @@ fun formatPercentage(percentage: Double): String {
 fun FooterBadge(
     modifier: Modifier = Modifier,
     version: String = getPlatform().appVersion,
-    devName: String = "XD"
+    devName: String = "Naveen.xD"
 ) {
     Row(
         modifier = modifier

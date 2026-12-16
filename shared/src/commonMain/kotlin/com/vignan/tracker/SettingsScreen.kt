@@ -44,6 +44,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -67,6 +68,11 @@ import kotlinx.coroutines.launch
  * theme row read as two different weights of control.
  */
 private val ROW_HEIGHT = 44.dp
+
+private const val VIIT_TRACKER_REPOSITORY_URL =
+    "https://github.com/naveenxd/viit-tracker"
+private const val DEVELOPER_PORTFOLIO_URL = "https://nxd.devh.in"
+private const val DEVELOPER_GITHUB_URL = "https://github.com/naveenxd"
 
 /**
  * Full-screen settings page, reachable from the gear in every tab's header.
@@ -94,6 +100,7 @@ fun SettingsScreen(
     val customPeriodCount = AppSettings.customPeriodCount
     val registerPinned = AppSettings.registerTotalsPinned
     val version = remember { getPlatform().appVersion }
+    val uriHandler = LocalUriHandler.current
 
     Box(modifier = modifier.fillMaxSize()) {
     Column(
@@ -381,7 +388,30 @@ fun SettingsScreen(
                 value = "$version · ${AppDistribution.label}"
             )
             SettingsDivider()
-            SettingsInfoRow(label = "Maintained by", value = "XD")
+            SettingsLinkRow(
+                label = "Star on GitHub",
+                detail = "naveenxd/viit-tracker",
+                onClick = { uriHandler.openUri(VIIT_TRACKER_REPOSITORY_URL) }
+            )
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        // --------------------------------------------------- about developer
+        SettingsSection(title = "ABOUT DEVELOPER") {
+            DeveloperProfile()
+            SettingsDivider()
+            SettingsLinkRow(
+                label = "Portfolio",
+                detail = "nxd.devh.in",
+                onClick = { uriHandler.openUri(DEVELOPER_PORTFOLIO_URL) }
+            )
+            SettingsDivider()
+            SettingsLinkRow(
+                label = "GitHub",
+                detail = "@naveenxd",
+                onClick = { uriHandler.openUri(DEVELOPER_GITHUB_URL) }
+            )
         }
 
         Spacer(modifier = Modifier.height(12.dp))
@@ -1022,6 +1052,109 @@ private fun WidgetLayoutRow(selected: WidgetLayout, onSelect: (WidgetLayout) -> 
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun DeveloperProfile() {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(46.dp)
+                    .clip(CircleShape)
+                    .background(TrackerColors.SurfaceElevated)
+                    .border(1.dp, TrackerColors.HairlineBorderLight, CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = "NX",
+                    color = TrackerColors.PrimaryWhite,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    fontFamily = FontFamily.Monospace
+                )
+            }
+
+            Spacer(modifier = Modifier.width(14.dp))
+
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "Naveen.xD",
+                    color = TrackerColors.TextPrimary,
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.Bold,
+                    fontFamily = FontFamily.SansSerif,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = "Full-stack developer",
+                    color = TrackerColors.TextMuted,
+                    fontSize = 11.sp,
+                    fontFamily = FontFamily.Monospace,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+
+        Text(
+            text = "Designed and built VIIT Tracker with Kotlin and Compose Multiplatform.",
+            color = TrackerColors.TextSecondary,
+            fontSize = 12.sp,
+            fontFamily = FontFamily.SansSerif,
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp)
+        )
+    }
+}
+
+@Composable
+private fun SettingsLinkRow(
+    label: String,
+    detail: String,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 52.dp)
+            .pressClickable(pressedScale = 0.99f, onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = label,
+                color = TrackerColors.TextPrimary,
+                fontSize = 14.sp,
+                fontFamily = FontFamily.SansSerif
+            )
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                text = detail,
+                color = TrackerColors.TextMuted,
+                fontSize = 11.sp,
+                fontFamily = FontFamily.Monospace,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+
+        Spacer(modifier = Modifier.width(12.dp))
+        Text(
+            text = "OPEN ↗",
+            color = TrackerColors.TextSecondary,
+            fontSize = 10.sp,
+            fontWeight = FontWeight.Bold,
+            fontFamily = FontFamily.Monospace
+        )
     }
 }
 
