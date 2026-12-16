@@ -44,7 +44,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -52,22 +51,18 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 
-/**
- * Height of a plain settings row (label + trailing control).
- *
- * The theme row and the Amoled switch under it are a pair, so they share this
- * exact height: a 32dp switch row padded to its natural size next to a one-line
- * theme row read as two different weights of control.
- */
-private val ROW_HEIGHT = 44.dp
+/** Shared minimum height for rows with one title and one supporting line. */
+private val SETTINGS_ROW_MIN_HEIGHT = 68.dp
 
 private const val VIIT_TRACKER_REPOSITORY_URL =
     "https://github.com/naveenxd/viit-tracker"
@@ -91,6 +86,7 @@ fun SettingsScreen(
 ) {
     val scope = rememberCoroutineScope()
     var showStyleSheet by remember { mutableStateOf(false) }
+    var showDeveloperSheet by remember { mutableStateOf(false) }
     val heroData = profileData ?: SampleProfileHeroData
     var showSignOutConfirm by remember { mutableStateOf(false) }
     val use24Hour = AppSettings.use24HourClock
@@ -113,46 +109,45 @@ fun SettingsScreen(
             .navigationBarsPadding()
             .padding(horizontal = 16.dp)
     ) {
-        // Deliberately NOT the shared ScreenHeader: its eyebrow/title/subtitle
-        // triple is navigation chrome ("SETTINGS / Preferences / Display · app ·
-        // account"), which on a page you just tapped into only restates itself
-        // and reads as clutter. Instead: one large-title line with the close
-        // button sitting where the gear you tapped was, and the sections below
-        // label themselves.
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(top = 12.dp),
+                .padding(top = 16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                text = "Settings",
-                color = TrackerColors.TextPrimary,
-                fontSize = 26.sp,
-                fontWeight = FontWeight.Black,
-                fontFamily = FontFamily.SansSerif,
-                letterSpacing = (-0.6).sp,
-                modifier = Modifier.weight(1f)
-            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "Settings",
+                    color = TrackerColors.TextPrimary,
+                    fontSize = 30.sp,
+                    fontWeight = FontWeight.Black,
+                    fontFamily = FontFamily.SansSerif,
+                    letterSpacing = (-0.8).sp
+                )
+                Spacer(modifier = Modifier.height(3.dp))
+                Text(
+                    text = "Tune the app to your routine",
+                    color = TrackerColors.TextMuted,
+                    fontSize = 12.sp,
+                    fontFamily = FontFamily.SansSerif
+                )
+            }
 
+            Spacer(modifier = Modifier.width(16.dp))
             HeaderIconButton(
                 onClick = onBack,
                 contentDescription = "Close settings"
             ) { CloseGlyph() }
         }
 
-        Spacer(modifier = Modifier.height(22.dp))
+        Spacer(modifier = Modifier.height(28.dp))
 
-        // ------------------------------------------------------------ theme
-        SettingsSection(title = "THEME") {
+        SettingsSection(title = "Appearance") {
             ThemeField(
                 value = AppSettings.themeMode,
                 onSelect = { mode -> scope.launch { AppSettings.setThemeMode(mode) } }
             )
 
-            // The true-black variant is not a fourth look: it only exists while
-            // something dark is showing (explicit Dark, or System on a dark
-            // device), so it appears beneath the picker instead of in its list.
             AnimatedVisibility(
                 visible = AppSettings.isDarkNow,
                 enter = expandVertically(expandFrom = Alignment.Top) + fadeIn(),
@@ -160,9 +155,9 @@ fun SettingsScreen(
             ) {
                 Column {
                     SettingsDivider()
-
-                    SettingsInlineToggleRow(
-                        label = "Amoled dark",
+                    SettingsToggleRow(
+                        label = "AMOLED dark",
+                        detail = "Use a pure black background in dark mode",
                         checked = AppSettings.amoledDark,
                         onCheckedChange = { enabled ->
                             scope.launch { AppSettings.setAmoledDark(enabled) }
@@ -170,54 +165,16 @@ fun SettingsScreen(
                     )
                 }
             }
-        }
 
-        Spacer(modifier = Modifier.height(12.dp))
-
-        // -------------------------------------------------------- app look
-        SettingsSection(title = "APP LOOK") {
-            ProfileStylePreview(
-                style = AppSettings.profileStyle,
-                data = heroData,
-                modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 12.dp)
-            )
             SettingsDivider()
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .pressClickable(pressedScale = 0.99f) { showStyleSheet = true }
-                    .padding(horizontal = 16.dp, vertical = 15.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = AppSettings.profileStyle.label,
-                        color = TrackerColors.TextPrimary,
-                        fontSize = 14.sp,
-                        fontFamily = FontFamily.SansSerif
-                    )
-                    Text(
-                        text = "Applies across the whole app",
-                        color = TrackerColors.TextMuted,
-                        fontSize = 11.sp,
-                        fontFamily = FontFamily.SansSerif
-                    )
-                }
-                Text(
-                    text = "Change",
-                    color = TrackerColors.TextSecondary,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    fontFamily = FontFamily.SansSerif
-                )
-            }
-        }
+            SettingsNavigationRow(
+                label = "App style",
+                detail = AppSettings.profileStyle.tagline,
+                value = AppSettings.profileStyle.label,
+                onClick = { showStyleSheet = true }
+            )
 
-        Spacer(modifier = Modifier.height(12.dp))
-
-        // ---------------------------------------------------------- display
-        SettingsSection(title = "DISPLAY") {
+            SettingsDivider()
             SettingsToggleRow(
                 label = "24-hour time",
                 detail = if (use24Hour) "08:45–09:35" else "8.45–9.35",
@@ -228,14 +185,10 @@ fun SettingsScreen(
             )
 
             SettingsDivider()
-
-            // The app honours Android's "Remove animations" on its own; this is
-            // an explicit override for people who want the interface still but
-            // the movement gone, without changing a system-wide setting.
             SettingsToggleRow(
                 label = "Interface motion",
                 detail = if (AppSettings.motionEnabled) "Transitions and press feedback"
-                else "Instant changes, no animation",
+                else "Instant changes without animation",
                 checked = AppSettings.motionEnabled,
                 onCheckedChange = { enabled ->
                     scope.launch { AppSettings.setMotionEnabled(enabled) }
@@ -243,10 +196,9 @@ fun SettingsScreen(
             )
         }
 
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(20.dp))
 
-        // ------------------------------------------------------ attendance
-        SettingsSection(title = "ATTENDANCE") {
+        SettingsSection(title = "Attendance") {
             SettingsToggleRow(
                 label = "Working Sundays",
                 detail = if (sundayClasses) "Period picker works on Sundays · projection stays off"
@@ -285,12 +237,22 @@ fun SettingsScreen(
                     }
                 }
             )
+
+            SettingsDivider()
+            SettingsToggleRow(
+                label = "Pin register totals",
+                detail = if (registerPinned) "ATTED/HELD and % stay visible"
+                else "ATTED/HELD and % follow the date columns",
+                checked = registerPinned,
+                onCheckedChange = { enabled ->
+                    scope.launch { AppSettings.setRegisterTotalsPinned(enabled) }
+                }
+            )
         }
 
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(20.dp))
 
-        // ------------------------------------------------------ notifications
-        SettingsSection(title = "NOTIFICATIONS") {
+        SettingsSection(title = "Alerts & widgets") {
             SettingsToggleRow(
                 label = "Attendance alerts",
                 detail = "Tell me when my attendance drops below target",
@@ -314,7 +276,7 @@ fun SettingsScreen(
                 SettingsDivider()
                 SettingsToggleRow(
                     label = "Update notices",
-                    detail = "A notification when a new GitHub APK is ready",
+                    detail = "Get notified when a new GitHub APK is ready",
                     checked = AppSettings.updateNotificationsEnabled,
                     onCheckedChange = { enabled ->
                         if (enabled) requestNotificationPermission()
@@ -322,51 +284,7 @@ fun SettingsScreen(
                     }
                 )
             }
-        }
 
-        Spacer(modifier = Modifier.height(12.dp))
-
-        // --------------------------------------------------------- register
-        SettingsSection(title = "REGISTER") {
-            SettingsToggleRow(
-                label = "Pin totals",
-                detail = if (registerPinned) "ATTED/HELD and % stay put"
-                else "ATTED/HELD and % trail the last day",
-                checked = registerPinned,
-                onCheckedChange = { enabled ->
-                    scope.launch { AppSettings.setRegisterTotalsPinned(enabled) }
-                }
-            )
-        }
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        // ------------------------------------------------------- upcoming
-        SettingsSection(title = "MORE") {
-            SettingsToggleRow(
-                label = "Profile fingerprint lock",
-                detail = when {
-                    biometricAvailable() -> "Ask before opening Profile"
-                    AppSettings.biometricLockEnabled -> "Fingerprint removed — lock stays closed until re-enabled"
-                    else -> "No fingerprint set up on this device"
-                },
-                checked = AppSettings.biometricLockEnabled,
-                onCheckedChange = { enabled ->
-                    scope.launch { AppSettings.setBiometricLockEnabled(enabled) }
-                },
-                // Allow turning an existing lock off, but never turn it on when
-                // there is no enrolled biometric to satisfy it.
-                enabled = biometricAvailable() || AppSettings.biometricLockEnabled
-            )
-            SettingsDivider()
-            SettingsToggleRow(
-                label = "Send crash reports",
-                detail = "No roll number or password is sent",
-                checked = AppSettings.crashReportsEnabled,
-                onCheckedChange = { enabled ->
-                    scope.launch { AppSettings.setCrashReportsEnabled(enabled) }
-                }
-            )
             SettingsDivider()
             WidgetLayoutRow(
                 selected = AppSettings.widgetLayout,
@@ -379,61 +297,57 @@ fun SettingsScreen(
             )
         }
 
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(20.dp))
 
-        // ---------------------------------------------------------- about
-        SettingsSection(title = "ABOUT") {
+        SettingsSection(title = "Privacy & security") {
+            SettingsToggleRow(
+                label = "Profile fingerprint lock",
+                detail = when {
+                    biometricAvailable() -> "Ask before opening Profile"
+                    AppSettings.biometricLockEnabled -> "Fingerprint removed — lock stays closed until re-enabled"
+                    else -> "No fingerprint set up on this device"
+                },
+                checked = AppSettings.biometricLockEnabled,
+                onCheckedChange = { enabled ->
+                    scope.launch { AppSettings.setBiometricLockEnabled(enabled) }
+                },
+                enabled = biometricAvailable() || AppSettings.biometricLockEnabled
+            )
+            SettingsDivider()
+            SettingsToggleRow(
+                label = "Send crash reports",
+                detail = "No roll number or password is sent",
+                checked = AppSettings.crashReportsEnabled,
+                onCheckedChange = { enabled ->
+                    scope.launch { AppSettings.setCrashReportsEnabled(enabled) }
+                }
+            )
+        }
+
+        Spacer(modifier = Modifier.height(20.dp))
+
+        SettingsSection(title = "About") {
+            SettingsNavigationRow(
+                label = "About the developer",
+                detail = "Naveen.xD · Full-stack developer",
+                onClick = { showDeveloperSheet = true }
+            )
+            SettingsDivider()
+            SettingsLinkRow(
+                label = "Source code",
+                detail = "Explore the project or leave a GitHub star",
+                onClick = { uriHandler.openUri(VIIT_TRACKER_REPOSITORY_URL) }
+            )
+            SettingsDivider()
             SettingsInfoRow(
                 label = "App version",
                 value = "$version · ${AppDistribution.label}"
             )
-            SettingsDivider()
-            SettingsLinkRow(
-                label = "Star on GitHub",
-                detail = "naveenxd/viit-tracker",
-                onClick = { uriHandler.openUri(VIIT_TRACKER_REPOSITORY_URL) }
-            )
         }
 
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(20.dp))
 
-        // --------------------------------------------------- about developer
-        SettingsSection(title = "ABOUT DEVELOPER") {
-            DeveloperProfile()
-            SettingsDivider()
-            SettingsLinkRow(
-                label = "Portfolio",
-                detail = "nxd.devh.in",
-                onClick = { uriHandler.openUri(DEVELOPER_PORTFOLIO_URL) }
-            )
-            SettingsDivider()
-            SettingsLinkRow(
-                label = "GitHub",
-                detail = "@naveenxd",
-                onClick = { uriHandler.openUri(DEVELOPER_GITHUB_URL) }
-            )
-        }
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        // --------------------------------------------------------- account
-        SettingsSection(title = "ACCOUNT") {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .pressClickable(pressedScale = 0.99f) { showSignOutConfirm = true }
-                    .padding(horizontal = 16.dp, vertical = 15.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "Sign out",
-                    color = TrackerColors.DangerRose,
-                    fontSize = 14.sp,
-                    fontFamily = FontFamily.SansSerif
-                )
-            }
-        }
+        SettingsSignOutRow(onClick = { showSignOutConfirm = true })
 
         Spacer(modifier = Modifier.height(32.dp))
     }
@@ -445,6 +359,10 @@ fun SettingsScreen(
         onSelect = { style -> scope.launch { AppSettings.setProfileStyle(style) } },
         onDismiss = { showStyleSheet = false }
     )
+
+    if (showDeveloperSheet) {
+        DeveloperAboutSheet(onDismiss = { showDeveloperSheet = false })
+    }
     }
 
     if (showSignOutConfirm) {
@@ -485,27 +403,30 @@ private fun ThemeField(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(ROW_HEIGHT)
+                .heightIn(min = SETTINGS_ROW_MIN_HEIGHT)
                 .background(
                     if (expanded) TrackerColors.SurfaceElevated else Color.Transparent
                 )
                 .pressClickable(pressedScale = 0.99f) { expanded = !expanded }
-                .padding(start = 16.dp, end = 10.dp),
+                .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                text = "Theme",
-                color = TrackerColors.TextPrimary,
-                fontSize = 14.sp,
-                fontFamily = FontFamily.SansSerif,
+            SettingsRowText(
+                label = "Theme",
+                detail = when (value) {
+                    ThemeMode.LIGHT -> "Light colors across the app"
+                    ThemeMode.DARK -> "Dark colors across the app"
+                    ThemeMode.SYSTEM -> "Match your device appearance"
+                },
                 modifier = Modifier.weight(1f)
             )
+            Spacer(modifier = Modifier.width(16.dp))
             Text(
                 text = value.label,
-                color = TrackerColors.TextPrimary,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Bold,
-                fontFamily = FontFamily.Monospace,
+                color = TrackerColors.TextSecondary,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                fontFamily = FontFamily.SansSerif,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -577,9 +498,9 @@ private fun ThemeMenuEntry(
                     text = label,
                     color = if (isSelected) TrackerColors.PrimaryWhite
                     else TrackerColors.TextSecondary,
-                    fontSize = 12.sp,
-                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                    fontFamily = FontFamily.Monospace,
+                    fontSize = 13.sp,
+                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                    fontFamily = FontFamily.SansSerif,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -587,9 +508,9 @@ private fun ThemeMenuEntry(
                     Text(
                         text = detail,
                         color = TrackerColors.TextMuted,
-                        fontSize = 9.sp,
-                        fontFamily = FontFamily.Monospace,
-                        modifier = Modifier.padding(top = 2.dp)
+                        fontSize = 11.sp,
+                        fontFamily = FontFamily.SansSerif,
+                        modifier = Modifier.padding(top = 3.dp)
                     )
                 }
             }
@@ -623,12 +544,11 @@ private fun SettingsSection(title: String, content: @Composable () -> Unit) {
     Column(modifier = Modifier.fillMaxWidth()) {
         Text(
             text = title,
-            color = TrackerColors.TextMuted,
-            fontSize = 10.sp,
-            fontWeight = FontWeight.Bold,
-            fontFamily = FontFamily.Monospace,
-            letterSpacing = 1.sp,
-            modifier = Modifier.padding(start = 2.dp, bottom = 6.dp)
+            color = TrackerColors.TextSecondary,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.SemiBold,
+            fontFamily = FontFamily.SansSerif,
+            modifier = Modifier.padding(start = 4.dp, bottom = 8.dp)
         )
         Column(
             modifier = Modifier
@@ -652,6 +572,33 @@ private fun SettingsDivider() {
 }
 
 @Composable
+private fun SettingsRowText(
+    label: String,
+    detail: String,
+    modifier: Modifier = Modifier,
+    labelColor: Color = TrackerColors.TextPrimary
+) {
+    Column(modifier = modifier) {
+        Text(
+            text = label,
+            color = labelColor,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.SemiBold,
+            fontFamily = FontFamily.SansSerif,
+            lineHeight = 20.sp
+        )
+        Spacer(modifier = Modifier.height(3.dp))
+        Text(
+            text = detail,
+            color = TrackerColors.TextMuted,
+            fontSize = 12.sp,
+            fontFamily = FontFamily.SansSerif,
+            lineHeight = 17.sp
+        )
+    }
+}
+
+@Composable
 private fun SettingsToggleRow(
     label: String,
     detail: String,
@@ -662,69 +609,24 @@ private fun SettingsToggleRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .alpha(if (enabled) 1f else 0.5f)
-            .padding(start = 16.dp, end = 10.dp, top = 8.dp, bottom = 8.dp),
+            .heightIn(min = SETTINGS_ROW_MIN_HEIGHT)
+            .alpha(if (enabled) 1f else 0.45f)
+            .padding(start = 16.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = label,
-                color = TrackerColors.TextPrimary,
-                fontSize = 14.sp,
-                fontFamily = FontFamily.SansSerif
-            )
-            Spacer(modifier = Modifier.height(2.dp))
-            Text(
-                text = detail,
-                color = TrackerColors.TextSubtle,
-                fontSize = 11.sp,
-                fontFamily = FontFamily.Monospace
-            )
-        }
+        SettingsRowText(
+            label = label,
+            detail = detail,
+            modifier = Modifier.weight(1f)
+        )
 
-        Spacer(modifier = Modifier.width(12.dp))
+        Spacer(modifier = Modifier.width(16.dp))
 
         Switch(
             checked = checked,
             onCheckedChange = onCheckedChange,
             enabled = enabled,
-            colors = trackerSwitchColors()
-        )
-    }
-}
-
-/**
- * One-line switch row at [ROW_HEIGHT], for switches that belong to the row
- * above them rather than to their own labelled block.
- */
-@Composable
-private fun SettingsInlineToggleRow(
-    label: String,
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(ROW_HEIGHT)
-            .padding(start = 16.dp, end = 10.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            text = label,
-            color = TrackerColors.TextPrimary,
-            fontSize = 14.sp,
-            fontFamily = FontFamily.SansSerif,
-            modifier = Modifier.weight(1f)
-        )
-
-        Spacer(modifier = Modifier.width(12.dp))
-
-        Switch(
-            checked = checked,
-            onCheckedChange = onCheckedChange,
             colors = trackerSwitchColors()
         )
     }
@@ -741,6 +643,54 @@ private fun trackerSwitchColors() = SwitchDefaults.colors(
     uncheckedBorderColor = TrackerColors.HairlineBorderLight
 )
 
+/** One quiet, shared selector treatment for every multi-choice setting. */
+@Composable
+private fun SettingsSegmentedControl(
+    options: List<String>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit
+) {
+    val radius = lookSpecOf(LocalAppLook.current).insetRadius
+    val shape = RoundedCornerShape(radius)
+    val selectedShape = RoundedCornerShape((radius - 4.dp).coerceAtLeast(2.dp))
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(TrackerColors.SurfaceInput)
+            .border(1.dp, TrackerColors.HairlineBorderLight, shape)
+            .padding(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        options.forEachIndexed { index, option ->
+            val selected = index == selectedIndex
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(36.dp)
+                    .clip(selectedShape)
+                    .background(
+                        if (selected) TrackerColors.PrimaryWhite else Color.Transparent
+                    )
+                    .pressClickable { onSelect(index) },
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = option,
+                    color = if (selected) TrackerColors.PureBlack
+                    else TrackerColors.TextSecondary,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    fontFamily = FontFamily.SansSerif,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+    }
+}
+
 /** Period source plus a compact stepper for the manual daily-count override. */
 @Composable
 private fun PeriodCountRow(
@@ -756,62 +706,22 @@ private fun PeriodCountRow(
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 12.dp)
     ) {
-        Text(
-            text = "Periods count",
-            color = TrackerColors.TextPrimary,
-            fontSize = 14.sp,
-            fontFamily = FontFamily.SansSerif
-        )
-        Spacer(modifier = Modifier.height(2.dp))
-        Text(
-            text = if (mode == PeriodCountMode.TIMETABLE) {
+        SettingsRowText(
+            label = "Periods count",
+            detail = if (mode == PeriodCountMode.TIMETABLE) {
                 "Actual slots each day · missing days stay off"
             } else {
                 "$normalizedCustom periods on every working day"
-            },
-            color = TrackerColors.TextSubtle,
-            fontSize = 11.sp,
-            fontFamily = FontFamily.Monospace
+            }
         )
 
-        Spacer(modifier = Modifier.height(10.dp))
+        Spacer(modifier = Modifier.height(12.dp))
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            val chipShape = RoundedCornerShape(lookSpecOf(LocalAppLook.current).insetRadius)
-            PeriodCountMode.entries.forEach { option ->
-                val selected = option == mode
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(34.dp)
-                        .clip(chipShape)
-                        .background(
-                            if (selected) TrackerColors.PrimaryWhite
-                            else TrackerColors.SurfaceElevated
-                        )
-                        .border(
-                            1.dp,
-                            if (selected) TrackerColors.PrimaryWhite
-                            else TrackerColors.HairlineBorderLight,
-                            chipShape
-                        )
-                        .pressClickable { onModeSelect(option) },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = option.label.uppercase(),
-                        color = if (selected) TrackerColors.PureBlack
-                        else TrackerColors.TextSecondary,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        fontFamily = FontFamily.Monospace
-                    )
-                }
-            }
-        }
+        SettingsSegmentedControl(
+            options = PeriodCountMode.entries.map { it.label },
+            selectedIndex = PeriodCountMode.entries.indexOf(mode),
+            onSelect = { index -> onModeSelect(PeriodCountMode.entries[index]) }
+        )
 
         AnimatedVisibility(
             visible = mode == PeriodCountMode.CUSTOM,
@@ -826,7 +736,7 @@ private fun PeriodCountRow(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Custom periods/day",
+                    text = "Custom periods per day",
                     color = TrackerColors.TextSecondary,
                     fontSize = 12.sp,
                     fontFamily = FontFamily.SansSerif
@@ -903,76 +813,18 @@ private fun TargetAttendanceRow(
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 12.dp)
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "Target attendance",
-                    color = TrackerColors.TextPrimary,
-                    fontSize = 14.sp,
-                    fontFamily = FontFamily.SansSerif
-                )
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = "SAFE from ${(target + 5).toInt()}% · BORDER at ${target.toInt()}%",
-                    color = TrackerColors.TextSubtle,
-                    fontSize = 11.sp,
-                    fontFamily = FontFamily.Monospace
-                )
-            }
+        SettingsRowText(
+            label = "Target attendance",
+            detail = "SAFE from ${(target + 5).toInt()}% · BORDER at ${target.toInt()}%"
+        )
 
-            Spacer(modifier = Modifier.width(12.dp))
+        Spacer(modifier = Modifier.height(12.dp))
 
-            Text(
-                text = "${target.toInt()}%",
-                color = TrackerColors.TextPrimary,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.SemiBold,
-                fontFamily = FontFamily.Monospace
-            )
-        }
-
-        Spacer(modifier = Modifier.height(10.dp))
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            val chipShape = RoundedCornerShape(lookSpecOf(LocalAppLook.current).insetRadius)
-            TARGET_PCT_OPTIONS.forEach { option ->
-                val selected = option == target
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(34.dp)
-                        .clip(chipShape)
-                        .background(
-                            if (selected) TrackerColors.PrimaryWhite
-                            else TrackerColors.SurfaceElevated
-                        )
-                        .border(
-                            1.dp,
-                            if (selected) TrackerColors.PrimaryWhite
-                            else TrackerColors.HairlineBorderLight,
-                            chipShape
-                        )
-                        .pressClickable { onSelect(option) },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = "${option.toInt()}%",
-                        color = if (selected) TrackerColors.PureBlack
-                        else TrackerColors.TextSecondary,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        fontFamily = FontFamily.Monospace
-                    )
-                }
-            }
-        }
+        SettingsSegmentedControl(
+            options = TARGET_PCT_OPTIONS.map { "${it.toInt()}%" },
+            selectedIndex = TARGET_PCT_OPTIONS.indexOf(target),
+            onSelect = { index -> onSelect(TARGET_PCT_OPTIONS[index]) }
+        )
     }
 }
 
@@ -984,133 +836,17 @@ private fun WidgetLayoutRow(selected: WidgetLayout, onSelect: (WidgetLayout) -> 
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 12.dp)
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "Widget layout",
-                    color = TrackerColors.TextPrimary,
-                    fontSize = 14.sp,
-                    fontFamily = FontFamily.SansSerif
-                )
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = selected.detail,
-                    color = TrackerColors.TextSubtle,
-                    fontSize = 11.sp,
-                    fontFamily = FontFamily.Monospace
-                )
-            }
-            Spacer(modifier = Modifier.width(12.dp))
-            Text(
-                text = selected.label.uppercase(),
-                color = TrackerColors.TextPrimary,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.SemiBold,
-                fontFamily = FontFamily.Monospace
-            )
-        }
+        SettingsRowText(
+            label = "Widget layout",
+            detail = selected.detail
+        )
 
-        Spacer(modifier = Modifier.height(10.dp))
+        Spacer(modifier = Modifier.height(12.dp))
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            val chipShape = RoundedCornerShape(lookSpecOf(LocalAppLook.current).insetRadius)
-            WidgetLayout.entries.forEach { layout ->
-                val active = layout == selected
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(34.dp)
-                        .clip(chipShape)
-                        .background(
-                            if (active) TrackerColors.PrimaryWhite
-                            else TrackerColors.SurfaceElevated
-                        )
-                        .border(
-                            1.dp,
-                            if (active) TrackerColors.PrimaryWhite
-                            else TrackerColors.HairlineBorderLight,
-                            chipShape
-                        )
-                        .pressClickable { onSelect(layout) },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = layout.label.uppercase(),
-                        color = if (active) TrackerColors.PureBlack
-                        else TrackerColors.TextSecondary,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold,
-                        fontFamily = FontFamily.Monospace
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun DeveloperProfile() {
-    Column(modifier = Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(46.dp)
-                    .clip(CircleShape)
-                    .background(TrackerColors.SurfaceElevated)
-                    .border(1.dp, TrackerColors.HairlineBorderLight, CircleShape),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = "NX",
-                    color = TrackerColors.PrimaryWhite,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold,
-                    fontFamily = FontFamily.Monospace
-                )
-            }
-
-            Spacer(modifier = Modifier.width(14.dp))
-
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "Naveen.xD",
-                    color = TrackerColors.TextPrimary,
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.Bold,
-                    fontFamily = FontFamily.SansSerif,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = "Full-stack developer",
-                    color = TrackerColors.TextMuted,
-                    fontSize = 11.sp,
-                    fontFamily = FontFamily.Monospace,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-        }
-
-        Text(
-            text = "Designed and built VIIT Tracker with Kotlin and Compose Multiplatform.",
-            color = TrackerColors.TextSecondary,
-            fontSize = 12.sp,
-            fontFamily = FontFamily.SansSerif,
-            modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp)
+        SettingsSegmentedControl(
+            options = WidgetLayout.entries.map { it.label },
+            selectedIndex = WidgetLayout.entries.indexOf(selected),
+            onSelect = { index -> onSelect(WidgetLayout.entries[index]) }
         )
     }
 }
@@ -1124,36 +860,22 @@ private fun SettingsLinkRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 52.dp)
+            .heightIn(min = SETTINGS_ROW_MIN_HEIGHT)
             .pressClickable(pressedScale = 0.99f, onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = label,
-                color = TrackerColors.TextPrimary,
-                fontSize = 14.sp,
-                fontFamily = FontFamily.SansSerif
-            )
-            Spacer(modifier = Modifier.height(2.dp))
-            Text(
-                text = detail,
-                color = TrackerColors.TextMuted,
-                fontSize = 11.sp,
-                fontFamily = FontFamily.Monospace,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-
-        Spacer(modifier = Modifier.width(12.dp))
+        SettingsRowText(
+            label = label,
+            detail = detail,
+            modifier = Modifier.weight(1f)
+        )
+        Spacer(modifier = Modifier.width(16.dp))
         Text(
-            text = "OPEN ↗",
+            text = "↗",
             color = TrackerColors.TextSecondary,
-            fontSize = 10.sp,
-            fontWeight = FontWeight.Bold,
-            fontFamily = FontFamily.Monospace
+            fontSize = 17.sp,
+            fontFamily = FontFamily.SansSerif
         )
     }
 }
@@ -1163,7 +885,8 @@ private fun SettingsInfoRow(label: String, value: String) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 15.dp),
+            .heightIn(min = SETTINGS_ROW_MIN_HEIGHT)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -1173,12 +896,229 @@ private fun SettingsInfoRow(label: String, value: String) {
             fontSize = 14.sp,
             fontFamily = FontFamily.SansSerif
         )
+        Spacer(modifier = Modifier.width(16.dp))
         Text(
             text = value,
             color = TrackerColors.TextPrimary,
             fontSize = 13.sp,
             fontWeight = FontWeight.SemiBold,
-            fontFamily = FontFamily.Monospace
+            fontFamily = FontFamily.Monospace,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
+    }
+}
+
+@Composable
+private fun SettingsNavigationRow(
+    label: String,
+    detail: String,
+    value: String? = null,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = SETTINGS_ROW_MIN_HEIGHT)
+            .pressClickable(pressedScale = 0.99f, onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        SettingsRowText(
+            label = label,
+            detail = detail,
+            modifier = Modifier.weight(1f)
+        )
+
+        Spacer(modifier = Modifier.width(16.dp))
+
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            value?.let {
+                Text(
+                    text = it,
+                    color = TrackerColors.TextSecondary,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    fontFamily = FontFamily.SansSerif,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            Text(
+                text = "›",
+                color = TrackerColors.TextSubtle,
+                fontSize = 20.sp,
+                fontFamily = FontFamily.SansSerif
+            )
+        }
+    }
+}
+
+@Composable
+private fun SettingsSignOutRow(onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(52.dp)
+            .pressClickable(pressedScale = 0.99f, onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = "Sign out",
+            color = TrackerColors.DangerRose,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.SemiBold,
+            fontFamily = FontFamily.SansSerif
+        )
+    }
+}
+
+@Composable
+private fun DeveloperAboutSheet(onDismiss: () -> Unit) {
+    val uriHandler = LocalUriHandler.current
+    val buttonShape = RoundedCornerShape(lookSpecOf(LocalAppLook.current).insetRadius)
+
+    TrackerSheet(onDismiss = onDismiss) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(start = 20.dp, end = 20.dp, bottom = 20.dp)
+        ) {
+            Text(
+                text = "THE DEVELOPER",
+                color = TrackerColors.TextMuted,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Bold,
+                fontFamily = FontFamily.Monospace,
+                letterSpacing = 1.2.sp
+            )
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(52.dp)
+                        .clip(CircleShape)
+                        .background(TrackerColors.SurfaceElevated)
+                        .border(1.dp, TrackerColors.HairlineBorderLight, CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "NX",
+                        color = TrackerColors.PrimaryWhite,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = FontFamily.Monospace
+                    )
+                }
+
+                Spacer(modifier = Modifier.width(14.dp))
+
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Naveen.xD",
+                        color = TrackerColors.TextPrimary,
+                        fontSize = 22.sp,
+                        fontWeight = FontWeight.Black,
+                        fontFamily = FontFamily.SansSerif,
+                        letterSpacing = (-0.6).sp
+                    )
+                    Spacer(modifier = Modifier.height(3.dp))
+                    Text(
+                        text = "Full-stack developer",
+                        color = TrackerColors.TextMuted,
+                        fontSize = 13.sp,
+                        fontFamily = FontFamily.SansSerif
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(20.dp))
+
+            Text(
+                text = "Designed and built VIIT Tracker as an open-source attendance companion for VIIT students.",
+                color = TrackerColors.TextSecondary,
+                fontSize = 13.sp,
+                fontFamily = FontFamily.SansSerif,
+                lineHeight = 21.sp
+            )
+
+            Spacer(modifier = Modifier.height(24.dp))
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .lookCard(tier = LookSurfaceTier.STANDARD)
+            ) {
+                SettingsLinkRow(
+                    label = "Portfolio",
+                    detail = "nxd.devh.in",
+                    onClick = {
+                        uriHandler.openUri(DEVELOPER_PORTFOLIO_URL)
+                        onDismiss()
+                    }
+                )
+                SettingsDivider()
+                SettingsLinkRow(
+                    label = "GitHub",
+                    detail = "@naveenxd",
+                    onClick = {
+                        uriHandler.openUri(DEVELOPER_GITHUB_URL)
+                        onDismiss()
+                    }
+                )
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(52.dp)
+                    .clip(buttonShape)
+                    .background(TrackerColors.PrimaryWhite)
+                    .pressClickable(pressedScale = 0.99f) {
+                        uriHandler.openUri(VIIT_TRACKER_REPOSITORY_URL)
+                        onDismiss()
+                    }
+                    .padding(horizontal = 18.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Star VIIT Tracker on GitHub",
+                    color = TrackerColors.PureBlack,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                    fontFamily = FontFamily.SansSerif,
+                    modifier = Modifier.weight(1f)
+                )
+                Text(
+                    text = "↗",
+                    color = TrackerColors.PureBlack,
+                    fontSize = 17.sp,
+                    fontFamily = FontFamily.SansSerif
+                )
+            }
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            Text(
+                text = "KOTLIN · COMPOSE MULTIPLATFORM",
+                color = TrackerColors.TextMuted,
+                fontSize = 10.sp,
+                fontFamily = FontFamily.Monospace,
+                letterSpacing = 0.7.sp,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
     }
 }
