@@ -143,6 +143,7 @@ fun HeaderIconButton(
     onClick: () -> Unit,
     contentDescription: String?,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
     content: @Composable () -> Unit
 ) {
     val look = LocalAppLook.current
@@ -153,7 +154,7 @@ fun HeaderIconButton(
             .clip(shape)
             .background(TrackerColors.SurfaceDark)
             .border(1.dp, if (look == ProfileStyle.POSTER) TrackerColors.HairlineBorderLight else TrackerColors.HairlineBorder, shape)
-            .pressClickable { onClick() }
+            .pressClickable(enabled = enabled) { onClick() }
             .semantics { this.contentDescription = contentDescription ?: "" },
         contentAlignment = Alignment.Center
     ) {

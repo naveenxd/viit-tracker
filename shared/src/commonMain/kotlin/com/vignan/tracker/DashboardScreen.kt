@@ -189,7 +189,6 @@ fun DashboardScreen(
                         liveResponse = liveResponse,
                         isRefreshing = isRefreshing,
                         onRefresh = onFetchClick,
-                        onLogout = onLogout,
                         onOpenSettings = { showSettings = true },
                         onPickStyle = { showStylePicker = true },
                         modifier = Modifier.fillMaxSize()

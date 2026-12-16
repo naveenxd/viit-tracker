@@ -11,6 +11,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -51,6 +52,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -60,6 +62,9 @@ import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.painterResource
+import viit_tracker.shared.generated.resources.Res
+import viit_tracker.shared.generated.resources.developer_avatar
 
 /** Shared minimum height for rows with one title and one supporting line. */
 private val SETTINGS_ROW_MIN_HEIGHT = 68.dp
@@ -347,7 +352,7 @@ fun SettingsScreen(
 
         Spacer(modifier = Modifier.height(20.dp))
 
-        SettingsSignOutRow(onClick = { showSignOutConfirm = true })
+        SettingsSignOutButton(onClick = { showSignOutConfirm = true })
 
         Spacer(modifier = Modifier.height(32.dp))
     }
@@ -958,14 +963,20 @@ private fun SettingsNavigationRow(
 }
 
 @Composable
-private fun SettingsSignOutRow(onClick: () -> Unit) {
-    Box(
+private fun SettingsSignOutButton(onClick: () -> Unit) {
+    Row(
         modifier = Modifier
             .fillMaxWidth()
             .height(52.dp)
+            .clip(CircleShape)
+            .background(TrackerColors.DangerRoseSubtle)
+            .border(1.dp, TrackerColors.DangerRose.copy(alpha = 0.35f), CircleShape)
             .pressClickable(pressedScale = 0.99f, onClick = onClick),
-        contentAlignment = Alignment.Center
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically
     ) {
+        SignOutGlyph()
+        Spacer(modifier = Modifier.width(10.dp))
         Text(
             text = "Sign out",
             color = TrackerColors.DangerRose,
@@ -1003,22 +1014,16 @@ private fun DeveloperAboutSheet(onDismiss: () -> Unit) {
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Box(
+                Image(
+                    painter = painterResource(Res.drawable.developer_avatar),
+                    // The adjacent name already identifies the developer.
+                    contentDescription = null,
                     modifier = Modifier
                         .size(52.dp)
                         .clip(CircleShape)
-                        .background(TrackerColors.SurfaceElevated)
                         .border(1.dp, TrackerColors.HairlineBorderLight, CircleShape),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = "NX",
-                        color = TrackerColors.PrimaryWhite,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold,
-                        fontFamily = FontFamily.Monospace
-                    )
-                }
+                    contentScale = ContentScale.Crop
+                )
 
                 Spacer(modifier = Modifier.width(14.dp))
 

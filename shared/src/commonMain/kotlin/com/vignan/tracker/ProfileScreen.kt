@@ -80,7 +80,6 @@ fun ProfileScreen(
     liveResponse: LiveAttendanceResponse?,
     isRefreshing: Boolean = false,
     onRefresh: () -> Unit = {},
-    onLogout: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
     onPickStyle: () -> Unit = {},
     modifier: Modifier = Modifier
@@ -179,7 +178,29 @@ fun ProfileScreen(
                     ?.takeIf { it.isNotBlank() }
                     ?.let { "Last synced ${formatFetchedAt(it)}" }
                     ?: "Awaiting first sync",
-                onSettingsClick = onOpenSettings
+                onSettingsClick = onOpenSettings,
+                trailing = {
+                    HeaderIconButton(
+                        onClick = onRefresh,
+                        enabled = !isRefreshing,
+                        contentDescription = if (isRefreshing) "Syncing with ERP" else "Sync from ERP"
+                    ) {
+                        if (isRefreshing) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(14.dp),
+                                color = TrackerColors.TextMuted,
+                                strokeWidth = 1.5.dp
+                            )
+                        } else {
+                            Text(
+                                text = "↻",
+                                color = TrackerColors.TextSecondary,
+                                fontSize = 21.sp,
+                                fontFamily = FontFamily.SansSerif
+                            )
+                        }
+                    }
+                }
             )
         }
 
@@ -438,7 +459,7 @@ fun ProfileScreen(
                         if (marks == null || (marks.semesters.isEmpty() && marks.attendance.isEmpty())) {
                             ProfileCard(title = "MARKS") {
                                 Text(
-                                    if (isRefreshing) "Syncing…" else "No marks found. Sync from ERP in Records.",
+                                    if (isRefreshing) "Syncing…" else "No marks found. Use the reload button above to sync.",
                                     color = TrackerColors.TextMuted, fontSize = 12.sp
                                 )
                             }
@@ -449,11 +470,7 @@ fun ProfileScreen(
                         FeesAndConductSection(
                             fees = fees,
                             status = status,
-                            counselingLog = profile?.counselingLog.orEmpty(),
-                            scrapedAt = liveResponse?.scrapedAt,
-                            isRefreshing = isRefreshing,
-                            onRefresh = onRefresh,
-                            onLogout = onLogout
+                            counselingLog = profile?.counselingLog.orEmpty()
                         )
                     }
                 }
@@ -784,14 +801,8 @@ internal fun EyeIcon(revealed: Boolean, tint: Color, modifier: Modifier = Modifi
 private fun FeesAndConductSection(
     fees: FeeDetails?,
     status: ProfileStatus?,
-    counselingLog: List<CounselingEntry>,
-    scrapedAt: String?,
-    isRefreshing: Boolean,
-    onRefresh: () -> Unit,
-    onLogout: () -> Unit
+    counselingLog: List<CounselingEntry>
 ) {
-    var showSignOutConfirm by remember { mutableStateOf(false) }
-
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         // --- 1. Fee Balance Summary Banner ---
         val totalDue = fees?.totalDue?.takeIf { it.isNotBlank() } ?: "00.00"
@@ -832,79 +843,6 @@ private fun FeesAndConductSection(
                     ).filterNotNull()
                 )
             ) + counselingBlocks(counselingLog)
-        )
-
-        // --- 4. Account Actions ---
-        ProfileCard(title = null, padding = 0.dp) {
-            Column {
-            // Sync row
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .pressClickable(enabled = !isRefreshing, pressedScale = 0.99f) { onRefresh() }
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (isRefreshing) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(12.dp),
-                            color = TrackerColors.TextMuted,
-                            strokeWidth = 1.5.dp
-                        )
-                        Spacer(modifier = Modifier.width(10.dp))
-                    }
-                    Text(
-                        text = if (isRefreshing) "Syncing…" else "Sync from ERP",
-                        color = TrackerColors.TextSecondary,
-                        fontSize = 14.sp,
-                        fontFamily = FontFamily.SansSerif
-                    )
-                }
-                Text(
-                    text = scrapedAt?.take(16)?.replace("T", "  ") ?: "—",
-                    color = TrackerColors.TextSubtle,
-                    fontSize = 11.sp,
-                    fontFamily = FontFamily.Monospace
-                )
-            }
-
-            // Divider
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(1.dp)
-                    .background(TrackerColors.HairlineBorder)
-            )
-
-            // Sign out row
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .pressClickable(pressedScale = 0.99f) { showSignOutConfirm = true }
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "Sign out",
-                    color = TrackerColors.DangerRose,
-                    fontSize = 14.sp,
-                    fontFamily = FontFamily.SansSerif
-                )
-            }
-            }
-        }
-    }
-
-    if (showSignOutConfirm) {
-        SignOutConfirmDialog(
-            onDismiss = { showSignOutConfirm = false },
-            onConfirm = {
-                showSignOutConfirm = false
-                onLogout()
-            }
         )
     }
 }
@@ -1031,7 +969,7 @@ private fun AlertAction(
 
 /** Door + outgoing arrow, in the same canvas hairline style as the other glyphs. */
 @Composable
-private fun SignOutGlyph(
+internal fun SignOutGlyph(
     modifier: Modifier = Modifier,
     color: Color = TrackerColors.DangerRose
 ) {
