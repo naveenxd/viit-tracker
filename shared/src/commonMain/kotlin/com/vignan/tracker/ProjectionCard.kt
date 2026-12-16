@@ -98,7 +98,7 @@ internal object ProjectionMarks {
         private set
 
     /**
-     * Specific periods picked to bunk today, by period number ([SLOTS]).
+     * Specific periods picked to bunk today, from the selected period-count source.
      * Session-scoped like the day marks: these shape the forecast, they are not
      * portal attendance records. The set is cleared when the date rolls over.
      */
@@ -226,15 +226,19 @@ internal fun isSundayOffDay(
     cal.get(java.util.Calendar.DAY_OF_WEEK) == java.util.Calendar.SUNDAY &&
         !sundayClassesEnabled
 
-/** Classes for a weekday from the weekly timetable; off days → 0. */
-private fun scheduledClasses(weekly: Map<Int, List<TTItem>>, mapIdx: Int): Int =
-    weekly[mapIdx].orEmpty().sumOf { it.slots.size }
+/** Classes for a weekday from the selected period-count source; missing days → 0. */
+private fun scheduledClasses(
+    timetable: List<TimetableDay>,
+    mapIdx: Int,
+    mode: PeriodCountMode,
+    customPeriodCount: Int
+): Int = periodNumbersForDay(timetable, mapIdx, mode, customPeriodCount).size
 
 /** Calendar time → stable "yyyy-MM-dd" key for detecting a day rollover. */
 private fun dayKey(time: java.util.Date): String =
     java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(time)
 
-/** One of today's seven period chips. */
+/** One of today's period chips from the selected period-count source. */
 internal data class TodayPeriodSlot(
     val number: Int,
     val selectable: Boolean
@@ -270,73 +274,84 @@ private fun Badge.bookedPeriods(): Int {
  * Completed periods today, straight from the portal's today badges.
  *
  * Deliberately ignores the device clock and timetable: portal writes are often
- * delayed, and a timetable can be cached or wrong. If the portal says six
- * periods were already recorded, the seventh is the next one that can be
- * bunked — regardless of what time it is.
+ * delayed, and a timetable can be cached or wrong. The count stays uncapped;
+ * the selected period universe decides how many later slots remain available.
  */
 internal fun todayBookedPeriods(
     live: LiveAttendanceResponse,
     nowMillis: Long = System.currentTimeMillis()
 ): Int {
     val entry = todayBadgeEntry(live, nowMillis) ?: return 0
-    return entry.badges.sumOf { it.bookedPeriods() }.coerceIn(0, SLOTS.size)
+    return entry.badges.sumOf { it.bookedPeriods() }.coerceAtLeast(0)
 }
 
 /**
- * Chips for today. Eligibility is portal-driven only: periods after the number
- * already booked are open, everything before is done. The timetable is not
- * consulted here.
+ * Chips for today. The selected source supplies the period universe; the
+ * portal-booked class count decides how many leading scheduled periods are
+ * already done. Dropping a count rather than comparing slot numbers also
+ * handles timetables with free-period gaps such as 1, 2, 4 and 7.
  */
 internal fun todayPeriodSlots(
     live: LiveAttendanceResponse?,
     nowMillis: Long = System.currentTimeMillis(),
-    blocked: Boolean = false
+    blocked: Boolean = false,
+    mode: PeriodCountMode = AppSettings.periodCountMode,
+    customPeriodCount: Int = AppSettings.customPeriodCount
 ): List<TodayPeriodSlot> {
     if (live == null) {
-        return SLOTS.map { TodayPeriodSlot(number = it.n, selectable = false) }
+        if (mode == PeriodCountMode.TIMETABLE) return emptyList()
+        return (1..normalizeCustomPeriodCount(customPeriodCount)).map {
+            TodayPeriodSlot(number = it, selectable = false)
+        }
     }
+    val cal = java.util.Calendar.getInstance().apply { timeInMillis = nowMillis }
+    val periods = periodNumbersForDay(
+        live.attendance.timetable,
+        dayMapIndex(cal),
+        mode,
+        customPeriodCount
+    )
     val booked = todayBookedPeriods(live, nowMillis)
-    return SLOTS.map { slot ->
+    return periods.mapIndexed { index, number ->
         TodayPeriodSlot(
-            number = slot.n,
-            selectable = !blocked && slot.n > booked
+            number = number,
+            selectable = !blocked && index >= booked
         )
     }
 }
 
-/**
- * Scheduled slots the projection still has to add for today: timetable slots
- * after the portal-booked count, plus any period the user explicitly picked
- * that the timetable does not list. The timetable defines which slots exist;
- * the portal decides how far down that list is already accounted for.
- */
+/** Scheduled slots after today's portal-booked class count. */
 private fun remainingTodaySlots(
     live: LiveAttendanceResponse,
     cal: java.util.Calendar,
-    picked: Set<Int> = emptySet()
+    mode: PeriodCountMode,
+    customPeriodCount: Int
 ): List<Int> {
     val booked = todayBookedPeriods(live, cal.timeInMillis)
-    val weekly = buildWeeklyTimetable(live.attendance.timetable, live.attendance.faculty)
-    val scheduled = weekly[dayMapIndex(cal)].orEmpty()
-        .flatMap { it.slots }
-        .filter { it > booked }
-    // Picks are an explicit "this class exists" from the user; honour them even
-    // when the cached timetable is missing the slot.
-    val explicit = picked.filter { it > booked }
-    return (scheduled + explicit).distinct().sorted()
+    return periodNumbersForDay(
+        live.attendance.timetable,
+        dayMapIndex(cal),
+        mode,
+        customPeriodCount
+    ).drop(booked)
 }
 
-/**
- * Period numbers still open today: everything after the portal's booked count.
- * Deliberately timetable-free, matching the chips and the pruning rule.
- */
+/** Period numbers still open today, matching the chips and pruning rule. */
 internal fun todayRemainingPeriods(
     live: LiveAttendanceResponse?,
-    nowMillis: Long = System.currentTimeMillis()
+    nowMillis: Long = System.currentTimeMillis(),
+    mode: PeriodCountMode = AppSettings.periodCountMode,
+    customPeriodCount: Int = AppSettings.customPeriodCount
 ): Set<Int> {
     if (live == null) return emptySet()
+    val cal = java.util.Calendar.getInstance().apply { timeInMillis = nowMillis }
     val booked = todayBookedPeriods(live, nowMillis)
-    return SLOTS.map { it.n }.filter { it > booked }.toSet()
+    return periodNumbersForDay(
+        live.attendance.timetable,
+        dayMapIndex(cal),
+        mode,
+        customPeriodCount
+    ).drop(booked).toSet()
 }
 
 /** Attendance if the picked periods are bunked: held grows, attended does not. */
@@ -360,7 +375,9 @@ internal fun todayBunkSummary(
     bunkedPeriods: Set<Int>,
     nowMillis: Long = System.currentTimeMillis(),
     blocked: Boolean = false,
-    sundayClassesEnabled: Boolean = AppSettings.sundayClassesEnabled
+    sundayClassesEnabled: Boolean = AppSettings.sundayClassesEnabled,
+    mode: PeriodCountMode = AppSettings.periodCountMode,
+    customPeriodCount: Int = AppSettings.customPeriodCount
 ): TodayBunkSummary? {
     val agg = live.profile.aggregate
     if (agg.held <= 0 || blocked) return null
@@ -368,10 +385,9 @@ internal fun todayBunkSummary(
     val cal = java.util.Calendar.getInstance().apply { timeInMillis = nowMillis }
     if (isSundayOffDay(cal, sundayClassesEnabled)) return null
 
-    // Match the picker's universe exactly: every portal period after the
-    // booked count, not the timetable. The projection card stays Sunday-off,
-    // so this widget needs its own count for a working Sunday.
-    val remaining = todayRemainingPeriods(live, nowMillis)
+    // Match the picker's selected period universe exactly. The projection card
+    // stays Sunday-off, so this widget needs its own count for a working Sunday.
+    val remaining = todayRemainingPeriods(live, nowMillis, mode, customPeriodCount)
     val picked = bunkedPeriods.count { it in remaining }
     val attended = agg.attended
     val held = agg.held + picked
@@ -387,14 +403,13 @@ internal fun todayBunkSummary(
 
 /**
  * Builds the attendance projection list for the given number of days.
- * - Row 0 is TODAY at end-of-day: the portal snapshot plus the timetable slots
- *   after the periods the portal has already booked (and any explicitly picked
- *   period the timetable omitted) — attended, or missed if today is in
- *   [absentDates] or if individual periods are in [bunkedPeriodsToday].
- *   Completed periods are counted from today's portal badges, not from the
- *   device clock.
- * - Future days (starting tomorrow) project attendance assuming scheduled classes are attended,
- *   or missed if included in [absentDates].
+ * - Row 0 is TODAY at end-of-day: the portal snapshot plus the selected source's
+ *   slots after the periods the portal has already booked — attended, or missed
+ *   if today is in [absentDates] or individual periods are in [bunkedPeriodsToday].
+ *   Completed periods are counted from today's portal badges, not the device clock.
+ * - Future days (starting tomorrow) project attendance assuming scheduled classes
+ *   are attended, or missed if included in [absentDates]. Timetable mode uses each
+ *   day's actual distinct slots; custom mode uses one fixed count every working day.
  * - Sundays, and any day in [holidayDates], are present in sequence but marked as off days:
  *   0 classes, percentages carried forward, greyed out. A holiday is the user saying the
  *   college does not run that day, so nothing is added to either tally — unlike an absence,
@@ -408,13 +423,15 @@ fun buildAttendanceProjection(
     holidayDates: Set<String> = emptySet(),
     bunkedPeriodsToday: Set<Int> = emptySet(),
     nowMillis: Long = System.currentTimeMillis(),
-    targetPct: Double = AppSettings.targetPct
+    targetPct: Double = AppSettings.targetPct,
+    mode: PeriodCountMode = AppSettings.periodCountMode,
+    customPeriodCount: Int = AppSettings.customPeriodCount
 ): List<ProjectionRow> {
     val agg = live.profile.aggregate
     if (agg.held <= 0) return emptyList()
     val target = normalizeTargetPct(targetPct)
 
-    val weekly = buildWeeklyTimetable(live.attendance.timetable, live.attendance.faculty)
+    val timetable = live.attendance.timetable
     val cal = java.util.Calendar.getInstance().apply { timeInMillis = nowMillis }
     // "d MMM" (e.g. "23 Sep") keeps dates compact and guarantees room for labels without clipping
     val dateFormat = java.text.SimpleDateFormat(PROJECTION_DATE_PATTERN, java.util.Locale.US)
@@ -442,7 +459,7 @@ fun buildAttendanceProjection(
             isAbsent = false
         )
     } else {
-        val remainingSlots = remainingTodaySlots(live, cal, bunkedPeriodsToday)
+        val remainingSlots = remainingTodaySlots(live, cal, mode, customPeriodCount)
         val todayClasses = remainingSlots.size
         val isTodayAbsent = todayDateText in absentDates
         val todayBunks = if (isTodayAbsent) {
@@ -499,7 +516,7 @@ fun buildAttendanceProjection(
                 isAbsent = false
             )
         } else {
-            val classes = scheduledClasses(weekly, dayMapIndex(cal))
+            val classes = scheduledClasses(timetable, dayMapIndex(cal), mode, customPeriodCount)
             val isAbsent = dateText in absentDates
 
             if (isAbsent) {
@@ -559,6 +576,8 @@ fun ProjectionCard(
     }
 
     val targetPct = AppSettings.targetPct
+    val periodCountMode = AppSettings.periodCountMode
+    val customPeriodCount = AppSettings.customPeriodCount
     val rows = remember(
         liveResponse,
         range,
@@ -566,7 +585,9 @@ fun ProjectionCard(
         holidayDates,
         bunkedPeriodsToday,
         dayStamp,
-        targetPct
+        targetPct,
+        periodCountMode,
+        customPeriodCount
     ) {
         liveResponse?.let {
             buildAttendanceProjection(
@@ -575,7 +596,9 @@ fun ProjectionCard(
                 absentDates,
                 holidayDates,
                 bunkedPeriodsToday,
-                targetPct = targetPct
+                targetPct = targetPct,
+                mode = periodCountMode,
+                customPeriodCount = customPeriodCount
             )
         } ?: emptyList()
     }

@@ -90,6 +90,8 @@ fun SettingsScreen(
     val use24Hour = AppSettings.use24HourClock
     val sundayClasses = AppSettings.sundayClassesEnabled
     val targetPct = AppSettings.targetPct
+    val periodCountMode = AppSettings.periodCountMode
+    val customPeriodCount = AppSettings.customPeriodCount
     val registerPinned = AppSettings.registerTotalsPinned
     val version = remember { getPlatform().appVersion }
 
@@ -245,6 +247,19 @@ fun SettingsScreen(
                 checked = sundayClasses,
                 onCheckedChange = { enabled ->
                     scope.launch { AppSettings.setSundayClassesEnabled(enabled) }
+                }
+            )
+
+            SettingsDivider()
+
+            PeriodCountRow(
+                mode = periodCountMode,
+                customCount = customPeriodCount,
+                onModeSelect = { mode ->
+                    scope.launch { AppSettings.setPeriodCountMode(mode) }
+                },
+                onCustomCountChange = { count ->
+                    scope.launch { AppSettings.setCustomPeriodCount(count) }
                 }
             )
 
@@ -695,6 +710,151 @@ private fun trackerSwitchColors() = SwitchDefaults.colors(
     uncheckedTrackColor = TrackerColors.SurfaceElevated,
     uncheckedBorderColor = TrackerColors.HairlineBorderLight
 )
+
+/** Period source plus a compact stepper for the manual daily-count override. */
+@Composable
+private fun PeriodCountRow(
+    mode: PeriodCountMode,
+    customCount: Int,
+    onModeSelect: (PeriodCountMode) -> Unit,
+    onCustomCountChange: (Int) -> Unit
+) {
+    val normalizedCustom = normalizeCustomPeriodCount(customCount)
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 12.dp)
+    ) {
+        Text(
+            text = "Periods count",
+            color = TrackerColors.TextPrimary,
+            fontSize = 14.sp,
+            fontFamily = FontFamily.SansSerif
+        )
+        Spacer(modifier = Modifier.height(2.dp))
+        Text(
+            text = if (mode == PeriodCountMode.TIMETABLE) {
+                "Actual slots each day · missing days stay off"
+            } else {
+                "$normalizedCustom periods on every working day"
+            },
+            color = TrackerColors.TextSubtle,
+            fontSize = 11.sp,
+            fontFamily = FontFamily.Monospace
+        )
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            val chipShape = RoundedCornerShape(lookSpecOf(LocalAppLook.current).insetRadius)
+            PeriodCountMode.entries.forEach { option ->
+                val selected = option == mode
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(34.dp)
+                        .clip(chipShape)
+                        .background(
+                            if (selected) TrackerColors.PrimaryWhite
+                            else TrackerColors.SurfaceElevated
+                        )
+                        .border(
+                            1.dp,
+                            if (selected) TrackerColors.PrimaryWhite
+                            else TrackerColors.HairlineBorderLight,
+                            chipShape
+                        )
+                        .pressClickable { onModeSelect(option) },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = option.label.uppercase(),
+                        color = if (selected) TrackerColors.PureBlack
+                        else TrackerColors.TextSecondary,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = FontFamily.Monospace
+                    )
+                }
+            }
+        }
+
+        AnimatedVisibility(
+            visible = mode == PeriodCountMode.CUSTOM,
+            enter = expandVertically(expandFrom = Alignment.Top) + fadeIn(),
+            exit = shrinkVertically(shrinkTowards = Alignment.Top) + fadeOut()
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 12.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Custom periods/day",
+                    color = TrackerColors.TextSecondary,
+                    fontSize = 12.sp,
+                    fontFamily = FontFamily.SansSerif
+                )
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    PeriodCountStepButton(
+                        glyph = "−",
+                        enabled = normalizedCustom > MIN_CUSTOM_PERIOD_COUNT,
+                        onClick = { onCustomCountChange(normalizedCustom - 1) }
+                    )
+                    Text(
+                        text = normalizedCustom.toString(),
+                        color = TrackerColors.TextPrimary,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = FontFamily.Monospace
+                    )
+                    PeriodCountStepButton(
+                        glyph = "+",
+                        enabled = normalizedCustom < MAX_CUSTOM_PERIOD_COUNT,
+                        onClick = { onCustomCountChange(normalizedCustom + 1) }
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PeriodCountStepButton(
+    glyph: String,
+    enabled: Boolean,
+    onClick: () -> Unit
+) {
+    val shape = RoundedCornerShape(lookSpecOf(LocalAppLook.current).insetRadius)
+    Box(
+        modifier = Modifier
+            .width(38.dp)
+            .height(32.dp)
+            .clip(shape)
+            .background(TrackerColors.SurfaceElevated)
+            .border(1.dp, TrackerColors.HairlineBorderLight, shape)
+            .alpha(if (enabled) 1f else 0.35f)
+            .then(if (enabled) Modifier.pressClickable(onClick = onClick) else Modifier),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = glyph,
+            color = TrackerColors.TextPrimary,
+            fontSize = 18.sp,
+            fontWeight = FontWeight.Bold,
+            fontFamily = FontFamily.Monospace
+        )
+    }
+}
 
 /**
  * Target picker. Changing it changes every verdict (SAFE starts five points

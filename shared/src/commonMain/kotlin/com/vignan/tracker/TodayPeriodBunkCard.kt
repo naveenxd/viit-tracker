@@ -35,10 +35,9 @@ import kotlinx.coroutines.delay
  *
  * The day-level calendar says "I will miss all of today". This card says "I
  * will miss periods 3 and 4". Only periods the portal has not already booked
- * are tappable; the portal's today badges are the sole signal for what is done,
- * so a delayed scrape or a wrong timetable cannot hide a bunkable period.
- * Selected periods keep counting as held but not attended, which flows straight
- * into [ProjectionCard].
+ * are tappable. Timetable mode uses today's actual slots; custom mode overrides
+ * an unreliable or missing timetable with a fixed count. Selected periods keep
+ * counting as held but not attended, which flows straight into [ProjectionCard].
  */
 @Composable
 internal fun TodayPeriodBunkCard(
@@ -62,6 +61,8 @@ internal fun TodayPeriodBunkCard(
     val isHoliday = todayKey in ProjectionMarks.holidayDates
     val isFullDayLeave = todayKey in ProjectionMarks.absentDates
     val sundayClasses = AppSettings.sundayClassesEnabled
+    val periodCountMode = AppSettings.periodCountMode
+    val customPeriodCount = AppSettings.customPeriodCount
     val isSunday = isSundayOffDay(
         java.util.Calendar.getInstance().apply { timeInMillis = nowMillis },
         sundayClasses
@@ -71,11 +72,11 @@ internal fun TodayPeriodBunkCard(
     val bookedPeriods = remember(liveResponse, nowMillis) {
         liveResponse?.let { todayBookedPeriods(it, nowMillis) } ?: 0
     }
-    val slots = remember(liveResponse, nowMillis, blocked) {
-        todayPeriodSlots(liveResponse, nowMillis, blocked)
+    val slots = remember(liveResponse, nowMillis, blocked, periodCountMode, customPeriodCount) {
+        todayPeriodSlots(liveResponse, nowMillis, blocked, periodCountMode, customPeriodCount)
     }
-    val remaining = remember(liveResponse, nowMillis) {
-        todayRemainingPeriods(liveResponse, nowMillis)
+    val remaining = remember(liveResponse, nowMillis, periodCountMode, customPeriodCount) {
+        todayRemainingPeriods(liveResponse, nowMillis, periodCountMode, customPeriodCount)
     }
 
     // A newer snapshot can prove a picked period has already been recorded, and
@@ -88,9 +89,25 @@ internal fun TodayPeriodBunkCard(
 
     val selected = ProjectionMarks.bunkedPeriodsToday
     val selectedValid = selected intersect remaining
-    val summary = remember(liveResponse, selectedValid, blocked, todayKey, sundayClasses) {
+    val summary = remember(
+        liveResponse,
+        selectedValid,
+        blocked,
+        todayKey,
+        sundayClasses,
+        periodCountMode,
+        customPeriodCount
+    ) {
         liveResponse?.let {
-            todayBunkSummary(it, selectedValid, nowMillis, blocked, sundayClasses)
+            todayBunkSummary(
+                it,
+                selectedValid,
+                nowMillis,
+                blocked,
+                sundayClasses,
+                periodCountMode,
+                customPeriodCount
+            )
         }
     }
 
@@ -100,7 +117,8 @@ internal fun TodayPeriodBunkCard(
         isFullDayLeave -> "Today is marked as a full-day leave."
         isSunday -> "Sunday · no classes to bunk."
         !hasData || liveResponse == null -> "Fetch attendance to pick today's periods."
-        bookedPeriods >= SLOTS.size -> "All ${SLOTS.size} periods are already booked on the portal."
+        slots.isEmpty() -> "No periods found in today's timetable. Choose a custom count in Settings if needed."
+        bookedPeriods >= slots.size -> "All ${slots.size} periods are already booked on the portal."
         selectedValid.isNotEmpty() -> buildString {
             append("${selectedValid.size} period")
             if (selectedValid.size != 1) append("s")
@@ -141,18 +159,24 @@ internal fun TodayPeriodBunkCard(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(5.dp)
-            ) {
-                slots.forEach { slot ->
-                    val isSelected = slot.number in selected
-                    PeriodChip(
-                        slot = slot,
-                        selected = isSelected,
-                        onClick = { ProjectionMarks.togglePeriodToday(slot.number) },
-                        modifier = Modifier.weight(1f)
-                    )
+            // Seven columns are only a wrapping threshold, not reserved space.
+            // Every row lets its real periods share the full available width.
+            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                slots.chunked(7).forEach { rowSlots ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        rowSlots.forEach { slot ->
+                            val isSelected = slot.number in selected
+                            PeriodChip(
+                                slot = slot,
+                                selected = isSelected,
+                                onClick = { ProjectionMarks.togglePeriodToday(slot.number) },
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
                 }
             }
 

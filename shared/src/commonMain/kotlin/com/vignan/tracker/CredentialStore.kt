@@ -25,6 +25,10 @@ interface CacheSection {
 interface SettingsSection {
     suspend fun getTargetPct(): Double?
     suspend fun saveTargetPct(percentage: Double)
+    suspend fun getPeriodCountMode(): String?
+    suspend fun savePeriodCountMode(id: String)
+    suspend fun getCustomPeriodCount(): Int?
+    suspend fun saveCustomPeriodCount(count: Int)
     suspend fun getApiBaseUrl(): String?
     suspend fun saveApiBaseUrl(url: String)
     suspend fun getUse24HourClock(): Boolean?

@@ -40,6 +40,14 @@ object AppSettings {
     var targetPct by mutableStateOf(DEFAULT_TARGET_PCT)
         private set
 
+    /** Which source supplies the period universe used by bunk projections. */
+    var periodCountMode by mutableStateOf(PeriodCountMode.TIMETABLE)
+        private set
+
+    /** Fixed periods per working day when [periodCountMode] is CUSTOM. */
+    var customPeriodCount by mutableStateOf(DEFAULT_CUSTOM_PERIOD_COUNT)
+        private set
+
     /**
      * Whether Sunday counts as a normal class day. Off by default: the college
      * usually shuts on Sundays, and the projection/picker grey the day out. On,
@@ -123,6 +131,8 @@ object AppSettings {
         store.getProfileStyle()?.let { profileStyle = ProfileStyle.fromId(it) }
         store.getWidgetLayout()?.let { widgetLayout = WidgetLayout.fromId(it) }
         store.getTargetPct()?.let { targetPct = normalizeTargetPct(it) }
+        store.getPeriodCountMode()?.let { periodCountMode = PeriodCountMode.fromId(it) }
+        store.getCustomPeriodCount()?.let { customPeriodCount = normalizeCustomPeriodCount(it) }
         attendanceAlertsEnabled = store.getAttendanceAlertsEnabled() ?: true
         morningDigestEnabled = store.getMorningDigestEnabled() ?: false
         updateNotificationsEnabled = store.getUpdateNotificationsEnabled() ?: true
@@ -224,6 +234,23 @@ object AppSettings {
         val normalized = normalizeTargetPct(percentage)
         targetPct = normalized
         store.saveTargetPct(normalized)
+    }
+
+    suspend fun setPeriodCountMode(
+        mode: PeriodCountMode,
+        store: CredentialStore = getCredentialStore()
+    ) {
+        periodCountMode = mode
+        store.savePeriodCountMode(mode.id)
+    }
+
+    suspend fun setCustomPeriodCount(
+        count: Int,
+        store: CredentialStore = getCredentialStore()
+    ) {
+        val normalized = normalizeCustomPeriodCount(count)
+        customPeriodCount = normalized
+        store.saveCustomPeriodCount(normalized)
     }
 
     /**

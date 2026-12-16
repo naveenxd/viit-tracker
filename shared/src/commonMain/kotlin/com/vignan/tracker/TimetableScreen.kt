@@ -111,7 +111,7 @@ private val TEST_RX = Regex("""\btest\b""", RegexOption.IGNORE_CASE)
 private val CERT_RX = Regex("""\bcertif""", RegexOption.IGNORE_CASE)
 private val TIME_RX = Regex("""(\d{1,2})[.:](\d{2})""")
 
-private fun dayIndexOf(name: String): Int? = when (name.trim().uppercase().take(3)) {
+internal fun dayIndexOf(name: String): Int? = when (name.trim().uppercase().take(3)) {
     "MON" -> 1
     "TUE" -> 2
     "WED" -> 3
@@ -217,7 +217,7 @@ fun buildWeeklyTimetable(
     for (day in timetable) {
         val dayIdx = dayIndexOf(day.day) ?: continue
         val periods = day.periods
-            .filter { it.slotNumber in 1..SLOTS.size }
+            .filter { it.slotNumber in 1..SLOTS.size && it.isClassPeriod() }
             .sortedBy { it.slotNumber }
         val items = mutableListOf<TTItem>()
         var i = 0

@@ -183,6 +183,26 @@ class AndroidCredentialStore(private val contextProvider: () -> Context?) : Cred
         }
     }
 
+    override suspend fun getPeriodCountMode(): String? = withContext(Dispatchers.IO) {
+        uiPrefs()?.getString("period_count_mode", null)
+    }
+
+    override suspend fun savePeriodCountMode(id: String): Unit = withContext(Dispatchers.IO) {
+        uiPrefs()?.edit()?.putString("period_count_mode", id)?.apply()
+    }
+
+    override suspend fun getCustomPeriodCount(): Int? = withContext(Dispatchers.IO) {
+        uiPrefs()?.let { prefs ->
+            if (prefs.contains("custom_period_count")) {
+                prefs.getInt("custom_period_count", DEFAULT_CUSTOM_PERIOD_COUNT)
+            } else null
+        }
+    }
+
+    override suspend fun saveCustomPeriodCount(count: Int): Unit = withContext(Dispatchers.IO) {
+        uiPrefs()?.edit()?.putInt("custom_period_count", normalizeCustomPeriodCount(count))?.apply()
+    }
+
     override suspend fun getApiBaseUrl(): String? = withContext(Dispatchers.IO) {
         synchronized(this@AndroidCredentialStore) {
             val prefs = getPrefs() ?: return@synchronized null
