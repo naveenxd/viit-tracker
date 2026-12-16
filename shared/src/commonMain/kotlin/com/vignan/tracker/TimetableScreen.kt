@@ -54,51 +54,34 @@ import kotlin.math.abs
 
 // ===================== Timetable data (built from the backend) =====================
 
-/**
- * College-wide period grid: slot N maps to fixed clock times.
- * This is timetable *structure*, not user-specific data — everything else
- * (subjects, days, faculty, section) comes from the backend.
- */
-data class SlotInfo(val n: Int, val label: String, val startMin: Int, val endMin: Int)
-
-/** One rendered timetable row; [slots] may span multiple consecutive periods. */
+/** One rendered class run; [slots] may span multiple consecutive periods. */
 data class TTItem(
     val slots: List<Int>,
     val name: String,
     val color: Color,
     val tag: String? = null,
-    val startMin: Int,
-    val endMin: Int,
+    val startMin: Int?,
+    val endMin: Int?,
     val timeLabel: String,
     val facultyName: String? = null,
-)
-
-val SLOTS = listOf(
-    SlotInfo(1, "8.45–9.35", 8 * 60 + 45, 9 * 60 + 35),
-    SlotInfo(2, "9.35–10.25", 9 * 60 + 35, 10 * 60 + 25),
-    SlotInfo(3, "10.50–11.40", 10 * 60 + 50, 11 * 60 + 40),
-    SlotInfo(4, "11.40–12.30", 11 * 60 + 40, 12 * 60 + 30),
-    SlotInfo(5, "12.30–1.30", 12 * 60 + 30, 13 * 60 + 30),
-    SlotInfo(6, "2.20–3.10", 14 * 60 + 20, 15 * 60 + 10),
-    SlotInfo(7, "3.10–4.00", 15 * 60 + 10, 16 * 60)
-)
+) {
+    fun contains(minuteOfDay: Int): Boolean {
+        val start = startMin ?: return false
+        val end = endMin ?: return false
+        return minuteOfDay >= start && minuteOfDay < end
+    }
+}
 
 /** Two-letter compact labels for the tighter day selector pills. */
 private val DAY_LABELS = listOf("Su", "Mo", "Tu", "We", "Th", "Fr", "Sa")
 
-/** Fixed slot geometry — every day renders the exact same vertical rhythm. */
+/** Base row height; a multi-period class grows by its actual slot span. */
 private val SLOT_ROW_H = 56.dp
 private val SLOT_GAP = 6.dp
 
-// Muted / break accents — lifted to clear WCAG non-text contrast (>= 3:1)
-// against the near-black surfaces, so the status bar and BREAK chip stay visible.
-// Light mode needs the opposite move: the same greys read as near-white on a
-// light page, so the mode picks between two fixed values rather than one.
+// Muted accent clears WCAG non-text contrast against both surface themes.
 private val TimetableMuted: Color
     get() = if (TrackerColors.isLight) Color(0xFF7C8798) else Color(0xFF5F6B85)
-
-private val BreakColor: Color
-    get() = if (TrackerColors.isLight) Color(0xFF5F6B85) else Color(0xFF7C8AA6)
 
 private val SUBJECT_PALETTE = listOf(
     Color(0xFF3B7DD8), Color(0xFF4FAE6B), Color(0xFFE79A68), Color(0xFF8FB4E0),
@@ -109,7 +92,8 @@ private val SUBJECT_PALETTE = listOf(
 private val LAB_RX = Regex("""\blab\b""", RegexOption.IGNORE_CASE)
 private val TEST_RX = Regex("""\btest\b""", RegexOption.IGNORE_CASE)
 private val CERT_RX = Regex("""\bcertif""", RegexOption.IGNORE_CASE)
-private val TIME_RX = Regex("""(\d{1,2})[.:](\d{2})""")
+private val TIME_RX = Regex("""(\d{1,2})[.:](\d{2})(?:\s*([AaPp])\.?\s*[Mm]\.?)?""")
+private const val HALF_DAY_MINUTES = 12 * 60
 
 internal fun dayIndexOf(name: String): Int? = when (name.trim().uppercase().take(3)) {
     "MON" -> 1
@@ -147,16 +131,56 @@ private fun resolveColor(name: String): Color = when (detectTag(name)) {
     else -> SUBJECT_PALETTE[abs(name.trim().uppercase().hashCode()) % SUBJECT_PALETTE.size]
 }
 
-/** Parses "8.45-9.35" / "08:45 - 09:35" style published times into minutes-of-day. */
+/** Parses portal ranges such as "8.45-9.35", "08:45-09:35", or "2.20 PM-3.10 PM". */
 private fun parseTimeRange(time: String?): Pair<Int, Int>? {
     if (time.isNullOrBlank()) return null
     val matches = TIME_RX.findAll(time).toList()
     if (matches.size < 2) return null
-    val (sh, sm) = matches.first().destructured
-    val (eh, em) = matches.last().destructured
-    val startMin = sh.toIntOrNull()?.times(60)?.plus(sm.toIntOrNull() ?: return null) ?: return null
-    val endMin = eh.toIntOrNull()?.times(60)?.plus(em.toIntOrNull() ?: return null) ?: return null
-    return if (endMin > startMin) startMin to endMin else null
+    return clockMinutes(matches.first())?.let { start ->
+        clockMinutes(matches.last())?.let { end -> start to end }
+    }
+}
+
+private fun clockMinutes(match: MatchResult): Int? {
+    val hour = match.groupValues[1].toIntOrNull() ?: return null
+    val minute = match.groupValues[2].toIntOrNull() ?: return null
+    if (minute !in 0..59) return null
+    return when (match.groupValues[3].uppercase()) {
+        "A" -> if (hour in 1..12) (hour % 12) * 60 + minute else null
+        "P" -> if (hour in 1..12) ((hour % 12) + 12) * 60 + minute else null
+        "" -> if (hour in 0..23) hour * 60 + minute else null
+        else -> null
+    }
+}
+
+/**
+ * Resolves the published 12-hour clock into minutes-of-day. A run uses its
+ * first period's start and its last period's end. Bare 1–7 starts are treated
+ * as afternoon when no earlier class establishes the day's chronology.
+ */
+private fun resolvePublishedRange(
+    run: List<TimetablePeriod>,
+    previousStartMin: Int?
+): Pair<Int, Int>? {
+    val first = parseTimeRange(run.first().time) ?: return null
+    val last = parseTimeRange(run.last().time) ?: return null
+    val firstMatch = TIME_RX.find(run.first().time) ?: return null
+    val firstHour = firstMatch.groupValues[1].toIntOrNull() ?: return null
+
+    var startMin = first.first
+    if (previousStartMin == null &&
+        firstMatch.groupValues[3].isBlank() &&
+        firstHour in 1..7
+    ) {
+        startMin += HALF_DAY_MINUTES
+    }
+    if (previousStartMin != null) {
+        while (startMin < previousStartMin) startMin += HALF_DAY_MINUTES
+    }
+
+    var endMin = last.second + (startMin - first.first)
+    while (endMin <= startMin) endMin += HALF_DAY_MINUTES
+    return startMin to endMin
 }
 
 /** Finds the faculty allocation for a subject: code containment first, then word overlap. */
@@ -182,26 +206,24 @@ private fun resolveFaculty(subject: String, faculty: List<FacultyAllocation>): S
 private fun buildItem(
     run: List<TimetablePeriod>,
     faculty: List<FacultyAllocation>,
-    use24Hour: Boolean
-): TTItem? {
+    use24Hour: Boolean,
+    previousStartMin: Int?
+): TTItem {
     val first = run.first()
     val name = prettySubject(first.subject).ifBlank { "Class" }
-    val slotStart = SLOTS.firstOrNull { it.n == first.slotNumber } ?: return null
-    val slotEnd = SLOTS.firstOrNull { it.n == run.last().slotNumber } ?: slotStart
-
-    // The published `time` string covers a single period; multi-period runs use the slot grid.
-    val parsed = parseTimeRange(first.time).takeIf { run.size == 1 }
-    val startMin = parsed?.first ?: slotStart.startMin
-    val endMin = parsed?.second ?: slotEnd.endMin
+    val publishedRange = resolvePublishedRange(run, previousStartMin)
+    val timeLabel = publishedRange?.let { (startMin, endMin) ->
+        "${formatClockTime(startMin, use24Hour)}–${formatClockTime(endMin, use24Hour)}"
+    } ?: first.time.trim().ifBlank { "Time unavailable" }
 
     return TTItem(
         slots = run.map { it.slotNumber },
         name = name,
         color = resolveColor(name),
         tag = detectTag(name),
-        startMin = startMin,
-        endMin = endMin,
-        timeLabel = "${formatClockTime(startMin, use24Hour)}–${formatClockTime(endMin, use24Hour)}",
+        startMin = publishedRange?.first,
+        endMin = publishedRange?.second,
+        timeLabel = timeLabel,
         facultyName = resolveFaculty(first.subject, faculty)
     )
 }
@@ -214,12 +236,9 @@ fun buildWeeklyTimetable(
 ): Map<Int, List<TTItem>> {
     if (timetable.isEmpty()) return emptyMap()
     val built = mutableMapOf<Int, List<TTItem>>()
-    for (day in timetable) {
-        val dayIdx = dayIndexOf(day.day) ?: continue
-        val periods = day.periods
-            .filter { it.slotNumber in 1..SLOTS.size && it.isClassPeriod() }
-            .sortedBy { it.slotNumber }
+    for ((dayIdx, periods) in timetableClassPeriodsByDay(timetable)) {
         val items = mutableListOf<TTItem>()
+        var previousStartMin: Int? = null
         var i = 0
         while (i < periods.size) {
             var j = i
@@ -227,7 +246,9 @@ fun buildWeeklyTimetable(
                 periods[j + 1].slotNumber == periods[j].slotNumber + 1 &&
                 periods[j + 1].subject.trim().equals(periods[j].subject.trim(), ignoreCase = true)
             ) j++
-            buildItem(periods.subList(i, j + 1), faculty, use24Hour)?.let { items += it }
+            val item = buildItem(periods.subList(i, j + 1), faculty, use24Hour, previousStartMin)
+            items += item
+            previousStartMin = item.startMin ?: previousStartMin
             i = j + 1
         }
         built[dayIdx] = items
@@ -298,10 +319,7 @@ fun TimetableScreen(
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            // Every day renders the same seven fixed slots, so the column is the
-            // same height whatever day is picked — which is what makes a slide
-            // safe here: nothing below it moves, and the incoming day can travel
-            // a few percent sideways without the page shifting under the finger.
+            // Each day renders only its real class runs, including slots beyond 7.
             AnimatedContent(
                 targetState = selectedDay,
                 transitionSpec = {
@@ -316,8 +334,7 @@ fun TimetableScreen(
                     SlotGrid(
                         dayItems = dayItems,
                         isToday = day == todayIdx,
-                        nowMin = timeInfo.minutesOfDay,
-                        use24Hour = use24Hour
+                        nowMin = timeInfo.minutesOfDay
                     )
                 }
             }
@@ -330,56 +347,30 @@ fun TimetableScreen(
     }
 }
 
-// ===================== Fixed-slot grid =====================
+// ===================== Dynamic class list =====================
 
-/**
- * Renders all 7 college slots at fixed heights — merged (multi-period) classes
- * simply span their slots, free slots render as ghost rows. Total column height
- * is identical on every day, so switching days never shifts content vertically.
- */
+/** Renders only API-provided class runs; no fixed slot count or invented free rows. */
 @Composable
 private fun SlotGrid(
     dayItems: List<TTItem>,
     isToday: Boolean,
-    nowMin: Int,
-    use24Hour: Boolean
+    nowMin: Int
 ) {
-    val processed = mutableSetOf<Int>()
-
     Column(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(SLOT_GAP)
     ) {
-        SLOTS.forEach { slot ->
-            if (slot.n in processed) return@forEach
-
-            val item = dayItems.find { it.slots.first() == slot.n }
-            if (item != null) {
-                processed += item.slots
-                val span = item.slots.size
-                PeriodRowCard(
-                    timeLabel = item.timeLabel,
-                    name = item.name,
-                    color = item.color,
-                    tag = item.tag,
-                    facultyName = item.facultyName,
-                    isCurrent = isToday && nowMin >= item.startMin && nowMin < item.endMin,
-                    height = SLOT_ROW_H * span + SLOT_GAP * (span - 1)
-                )
-            } else {
-                processed += slot.n
-                val slotLabel = "${formatClockTime(slot.startMin, use24Hour)}–${formatClockTime(slot.endMin, use24Hour)}"
-                if (slot.n == 5) {
-                    GhostRowCard(
-                        timeLabel = slotLabel,
-                        title = "Lunch Break",
-                        tag = "BREAK",
-                        tagColor = BreakColor
-                    )
-                } else {
-                    GhostRowCard(timeLabel = slotLabel, title = "Free")
-                }
-            }
+        dayItems.forEach { item ->
+            val span = item.slots.size
+            PeriodRowCard(
+                timeLabel = item.timeLabel,
+                name = item.name,
+                color = item.color,
+                tag = item.tag,
+                facultyName = item.facultyName,
+                isCurrent = isToday && item.contains(nowMin),
+                height = SLOT_ROW_H * span + SLOT_GAP * (span - 1)
+            )
         }
     }
 }
@@ -434,7 +425,8 @@ private fun PeriodRowCard(
                     fontSize = 11.sp,
                     fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Normal,
                     fontFamily = FontFamily.Monospace,
-                    maxLines = 1
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
 
@@ -469,57 +461,12 @@ private fun PeriodRowCard(
     }
 }
 
-/** Flat, quiet row for free periods / lunch — clearly "empty" next to class rows. */
-@Composable
-private fun GhostRowCard(
-    timeLabel: String,
-    title: String,
-    tag: String? = null,
-    tagColor: Color? = null
-) {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(SLOT_ROW_H)
-            .clip(RoundedCornerShape(12.dp))
-            .background(TrackerColors.PureBlack)
-            .border(1.dp, TrackerColors.HairlineBorder, RoundedCornerShape(12.dp))
-            .padding(horizontal = 12.dp),
-        contentAlignment = Alignment.CenterStart
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = timeLabel,
-                color = TrackerColors.TextSubtle,
-                fontSize = 11.sp,
-                fontFamily = FontFamily.Monospace,
-                modifier = Modifier.width(80.dp)
-            )
-            Spacer(modifier = Modifier.width(10.dp))
-            Text(
-                text = title,
-                color = if (tag != null) TrackerColors.TextMuted else TrackerColors.TextSubtle,
-                fontSize = 13.sp,
-                fontWeight = if (tag != null) FontWeight.SemiBold else FontWeight.Normal,
-                fontFamily = FontFamily.SansSerif,
-                modifier = Modifier.weight(1f)
-            )
-            if (tag != null && tagColor != null) {
-                TagChip(text = tag, color = tagColor)
-            }
-        }
-    }
-}
-
 @Composable
 private fun NoClassesCard(isSunday: Boolean) {
-    // Match the slot grid's exact height so switching days never shifts content.
-    val gridHeight = SLOT_ROW_H * SLOTS.size + SLOT_GAP * (SLOTS.size - 1)
-
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(gridHeight)
+            .heightIn(min = 180.dp)
             .lookCard(tier = LookSurfaceTier.STANDARD)
             .padding(horizontal = 20.dp),
         contentAlignment = Alignment.Center
@@ -588,9 +535,10 @@ private fun RealTimeNowCard(
 ) {
     val nowMin = timeInfo.minutesOfDay
     val items = weekly[timeInfo.dayOfWeekIdx].orEmpty()
-
-    val breakTime = 10 * 60 + 25..10 * 60 + 50
-    val lunchTime = 12 * 60 + 30..14 * 60 + 20
+    val current = items.firstOrNull { it.contains(nowMin) }
+    val next = if (current == null) {
+        items.firstOrNull { it.startMin?.let { start -> start > nowMin } == true }
+    } else null
 
     var statusLabel = "TODAY"
     var statusTitle = "No classes"
@@ -600,44 +548,27 @@ private fun RealTimeNowCard(
 
     if (items.isNotEmpty()) {
         when {
-            nowMin in breakTime -> {
-                statusLabel = "BREAK"
-                statusTitle = "Short break"
-                statusTime = "${formatClockTime(breakTime.first, use24Hour)}–${formatClockTime(breakTime.last + 1, use24Hour)}"
-                statusColor = BreakColor
+            current != null -> {
+                statusLabel = "IN PROGRESS"
+                statusTitle = current.name
+                statusTime = current.timeLabel
+                statusColor = current.color
+                facultyInfo = current.facultyName
             }
-            nowMin in lunchTime -> {
-                statusLabel = "LUNCH"
-                statusTitle = "Lunch break"
-                statusTime = "${formatClockTime(lunchTime.first, use24Hour)}–${formatClockTime(lunchTime.last + 1, use24Hour)}"
-                statusColor = BreakColor
+            next != null -> {
+                statusLabel = "UP NEXT"
+                statusTitle = next.name
+                statusTime = next.startMin?.let { start ->
+                    "Starts ${formatClockTime(start, use24Hour)}"
+                } ?: next.timeLabel
+                statusColor = next.color
+                facultyInfo = next.facultyName
             }
             else -> {
-                val current = items.firstOrNull { nowMin >= it.startMin && nowMin < it.endMin }
-                val next = if (current == null) items.firstOrNull { it.startMin > nowMin } else null
-
-                when {
-                    current != null -> {
-                        statusLabel = "IN PROGRESS"
-                        statusTitle = current.name
-                        statusTime = "${formatClockTime(current.startMin, use24Hour)}–${formatClockTime(current.endMin, use24Hour)}"
-                        statusColor = current.color
-                        facultyInfo = current.facultyName
-                    }
-                    next != null -> {
-                        statusLabel = "UP NEXT"
-                        statusTitle = next.name
-                        statusTime = "Starts ${formatClockTime(next.startMin, use24Hour)}"
-                        statusColor = next.color
-                        facultyInfo = next.facultyName
-                    }
-                    else -> {
-                        statusLabel = "TODAY"
-                        statusTitle = "Done for the day"
-                        statusTime = "See you tomorrow"
-                        statusColor = TimetableMuted
-                    }
-                }
+                statusLabel = "TODAY"
+                statusTitle = "Done for the day"
+                statusTime = "See you tomorrow"
+                statusColor = TimetableMuted
             }
         }
     }

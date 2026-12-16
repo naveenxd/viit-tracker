@@ -32,6 +32,24 @@ fun normalizeCustomPeriodCount(value: Int): Int =
     value.coerceIn(MIN_CUSTOM_PERIOD_COUNT, MAX_CUSTOM_PERIOD_COUNT)
 
 /**
+ * Real class cells grouped by weekday. Repeated weekday rows use the last row,
+ * matching the timetable screen instead of merging stale and current schedules.
+ */
+internal fun timetableClassPeriodsByDay(
+    timetable: List<TimetableDay>
+): Map<Int, List<TimetablePeriod>> {
+    val days = mutableMapOf<Int, List<TimetablePeriod>>()
+    for (day in timetable) {
+        val mapIdx = dayIndexOf(day.day) ?: continue
+        days[mapIdx] = day.periods
+            .filter { it.isClassPeriod() }
+            .sortedBy { it.slotNumber }
+            .distinctBy { it.slotNumber }
+    }
+    return days
+}
+
+/**
  * Actual period numbers scheduled for [mapIdx], without the display grid's
  * seven-slot limit. Duplicate slot numbers describe one physical period;
  * multi-period labs still contribute every distinct slot they occupy.
@@ -39,14 +57,10 @@ fun normalizeCustomPeriodCount(value: Int): Int =
 internal fun timetablePeriodNumbers(
     timetable: List<TimetableDay>,
     mapIdx: Int
-): List<Int> = timetable.asSequence()
-    .filter { dayIndexOf(it.day) == mapIdx }
-    .flatMap { it.periods.asSequence() }
-    .filter { it.isClassPeriod() }
+): List<Int> = timetableClassPeriodsByDay(timetable)[mapIdx].orEmpty()
     .map { it.slotNumber }
     .distinct()
     .sorted()
-    .toList()
 
 /**
  * Timetable mode follows each weekday separately and gives an empty/missing
