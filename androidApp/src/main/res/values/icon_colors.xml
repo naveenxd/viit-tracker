@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="icon_bg_backbencher">#5EEAD4</color>
+    <color name="icon_bg_pixel">#5EEAD4</color>
+    <color name="icon_bg_terminal">#0E1116</color>
+    <color name="icon_bg_quarter">#0E1116</color>
+    <color name="icon_bg_dots">#0E1116</color>
+    <color name="icon_bg_holo">#0C0D0F</color>
+    <color name="icon_bg_percent">#4B3BFF</color>
+</resources>
