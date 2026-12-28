@@ -26,3 +26,9 @@ const val WIDGET_SETTINGS_CHANGED_ACTION = "com.vignan.tracker.action.WIDGET_SET
 
 /** Current foreground activity, set by the host app. Android only. */
 expect fun setHostActivity(activity: Any?)
+
+/** Returns the active launcher icon id (matching [AppIcon.id]). */
+expect fun currentAppIconId(): String
+
+/** Switches the Android launcher activity-alias to the icon with [id]. Returns true on success. */
+expect fun applyAppIcon(id: String): Boolean

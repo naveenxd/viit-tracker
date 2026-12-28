@@ -2,6 +2,7 @@ package com.vignan.tracker
 
 import android.Manifest
 import android.app.Activity
+import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
@@ -105,3 +106,44 @@ actual fun refreshWidgets() {
 }
 
 actual fun setHostActivity(activity: Any?) { AppContextProvider.activity = activity }
+
+private const val ALIAS_PACKAGE = "com.vignan.tracker"
+
+actual fun currentAppIconId(): String {
+    val ctx = AppContextProvider.context ?: return AppIcon.NOTEBOOK.id
+    val pm = ctx.packageManager
+    for (icon in AppIcon.entries) {
+        val cn = ComponentName(ctx.packageName, "$ALIAS_PACKAGE.${icon.aliasName}")
+        val state = runCatching { pm.getComponentEnabledSetting(cn) }.getOrDefault(
+            PackageManager.COMPONENT_ENABLED_STATE_DEFAULT
+        )
+        if (state == PackageManager.COMPONENT_ENABLED_STATE_ENABLED) return icon.id
+        if (state == PackageManager.COMPONENT_ENABLED_STATE_DEFAULT && icon.isDefault) return icon.id
+    }
+    return AppIcon.NOTEBOOK.id
+}
+
+actual fun applyAppIcon(id: String): Boolean {
+    val ctx = AppContextProvider.context ?: return false
+    val target = AppIcon.fromId(id)
+    val pm = ctx.packageManager
+    return runCatching {
+        // Enable the new alias first so the launcher never sees zero entry points.
+        pm.setComponentEnabledSetting(
+            ComponentName(ctx.packageName, "$ALIAS_PACKAGE.${target.aliasName}"),
+            PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
+            PackageManager.DONT_KILL_APP
+        )
+        for (icon in AppIcon.entries) {
+            if (icon == target) continue
+            pm.setComponentEnabledSetting(
+                ComponentName(ctx.packageName, "$ALIAS_PACKAGE.${icon.aliasName}"),
+                PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                PackageManager.DONT_KILL_APP
+            )
+        }
+        true
+    }.onFailure {
+        Log.w("PlatformExtras", "Failed to switch app icon to $id", it)
+    }.getOrDefault(false)
+}
