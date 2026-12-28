@@ -23,13 +23,121 @@
         <activity
             android:exported="true"
             android:name=".MainActivity"
-            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden">
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden" />
+
+        <!-- Switchable launcher icons (default: Notebook Doodle).
+             All aliases resolve relative to the namespace (com.vignan.tracker). -->
+        <activity-alias
+            android:name=".IconNotebook"
+            android:enabled="true"
+            android:exported="true"
+            android:icon="@mipmap/ic_icon_notebook"
+            android:roundIcon="@mipmap/ic_icon_notebook"
+            android:label="@string/app_name"
+            android:targetActivity=".MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
-
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-        </activity>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".IconBackbencher"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_icon_backbencher"
+            android:roundIcon="@mipmap/ic_icon_backbencher"
+            android:label="@string/app_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".IconPixel"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_icon_pixel"
+            android:roundIcon="@mipmap/ic_icon_pixel"
+            android:label="@string/app_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".IconTerminal"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_icon_terminal"
+            android:roundIcon="@mipmap/ic_icon_terminal"
+            android:label="@string/app_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".IconQuarter"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_icon_quarter"
+            android:roundIcon="@mipmap/ic_icon_quarter"
+            android:label="@string/app_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".IconDots"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_icon_dots"
+            android:roundIcon="@mipmap/ic_icon_dots"
+            android:label="@string/app_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".IconHolo"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_icon_holo"
+            android:roundIcon="@mipmap/ic_icon_holo"
+            android:label="@string/app_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".IconPercent"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_icon_percent"
+            android:roundIcon="@mipmap/ic_icon_percent"
+            android:label="@string/app_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
 
         <!-- Lets other apps open shared .csv/.json files (file sharing). -->
         <provider
