@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- API 31+: system splash screen uses the launcher icon (Vignan logo on
-         the dark adaptive-icon background) over a matching dark backdrop. -->
+    <!-- API 31+: omitting windowSplashScreenAnimatedIcon lets Android use the
+         active activity-alias launcher icon automatically on cold start. -->
     <style name="Theme.App" parent="@android:style/Theme.Material.NoActionBar">
         <item name="android:windowBackground">@android:color/black</item>
         <item name="android:colorBackground">@android:color/black</item>
@@ -10,6 +10,5 @@
         <item name="android:windowLightStatusBar">false</item>
         <item name="android:windowLightNavigationBar">false</item>
         <item name="android:windowSplashScreenBackground">@color/splash_bg</item>
-        <item name="android:windowSplashScreenAnimatedIcon">@mipmap/ic_launcher</item>
     </style>
 </resources>
