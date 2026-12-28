@@ -91,6 +91,8 @@ fun SettingsScreen(
 ) {
     val scope = rememberCoroutineScope()
     var showStyleSheet by remember { mutableStateOf(false) }
+    var showIconSheet by remember { mutableStateOf(false) }
+    var currentIcon by remember { mutableStateOf(AppIcon.fromId(currentAppIconId())) }
     var showDeveloperSheet by remember { mutableStateOf(false) }
     val heroData = profileData ?: SampleProfileHeroData
     var showSignOutConfirm by remember { mutableStateOf(false) }
@@ -178,6 +180,45 @@ fun SettingsScreen(
                 value = AppSettings.profileStyle.label,
                 onClick = { showStyleSheet = true }
             )
+
+            SettingsDivider()
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = SETTINGS_ROW_MIN_HEIGHT)
+                    .pressClickable { showIconSheet = true }
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "App icon",
+                        color = TrackerColors.TextPrimary,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Medium,
+                        fontFamily = FontFamily.SansSerif
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = currentIcon.label,
+                        color = TrackerColors.TextMuted,
+                        fontSize = 12.sp,
+                        fontFamily = FontFamily.SansSerif,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Spacer(Modifier.width(12.dp))
+                Image(
+                    painter = painterResource(currentIcon.previewRes),
+                    contentDescription = currentIcon.label,
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(RoundedCornerShape(9.dp))
+                        .border(1.dp, TrackerColors.HairlineBorderLight, RoundedCornerShape(9.dp)),
+                    contentScale = ContentScale.Crop
+                )
+            }
 
             SettingsDivider()
             SettingsToggleRow(
@@ -363,6 +404,17 @@ fun SettingsScreen(
         selected = AppSettings.profileStyle,
         onSelect = { style -> scope.launch { AppSettings.setProfileStyle(style) } },
         onDismiss = { showStyleSheet = false }
+    )
+
+    AppIconPickerSheet(
+        visible = showIconSheet,
+        selected = currentIcon,
+        onSelect = { icon ->
+            if (applyAppIcon(icon.id)) {
+                currentIcon = icon
+            }
+        },
+        onDismiss = { showIconSheet = false }
     )
 
     if (showDeveloperSheet) {
