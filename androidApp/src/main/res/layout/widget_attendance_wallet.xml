@@ -208,7 +208,7 @@
                     android:layout_marginTop="2dp"
                     android:fontFamily="monospace"
                     android:letterSpacing="0.1"
-                    android:text="ATTED / HELD"
+                    android:text="ATT / HELD"
                     android:textColor="@color/text_muted"
                     android:textSize="8sp"
                     android:textStyle="bold" />
