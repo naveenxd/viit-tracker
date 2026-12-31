@@ -232,12 +232,13 @@ private fun PeriodChip(
         }
     }
 
+    val chipShape = RoundedCornerShape(lookSpecOf(LocalAppLook.current).chipRadius)
     Box(
         modifier = modifier
             .height(34.dp)
-            .clip(RoundedCornerShape(7.dp))
+            .clip(chipShape)
             .background(background)
-            .border(1.dp, borderColor, RoundedCornerShape(7.dp))
+            .border(1.dp, borderColor, chipShape)
             .then(if (clickable) Modifier.pressClickable(onClick = onClick) else Modifier)
             .semantics { contentDescription = description },
         contentAlignment = Alignment.Center
