@@ -62,7 +62,7 @@ enum class ThemeMode(val id: String, val label: String) {
  * dark palette: light mode needs darker status hues and an inverted accent,
  * which no blanket filter produces.
  */
-private class Palette(
+internal data class Palette(
     val isLight: Boolean,
     val pureBlack: Color,
     val surfaceDark: Color,
@@ -95,20 +95,231 @@ private val AmoledPalette = Palette(
     surfaceElevated = Color(0xFF171717),
     surfaceInput = Color(0xFF0D0D0D),
     hairlineBorder = Color(0xFF1C1C1C),
-    hairlineBorderLight = Color(0xFF262626),
-    borderFocused = Color(0xFF404040),
+    hairlineBorderLight = Color(0xFF282828),
+    borderFocused = Color(0xFF424242),
     primaryWhite = Color(0xFFFFFFFF),
     primaryAccent = Color(0xFFFFFFFF),
     textPrimary = Color(0xFFEDEDED),
-    textSecondary = Color(0xFFA6A6A6),
+    textSecondary = Color(0xFFA8A8A8),
     textMuted = Color(0xFF8A8A8A),
     textSubtle = Color(0xFF666666),
     safeEmerald = Color(0xFF22C55E),
-    safeEmeraldSubtle = Color(0x1522C55E),
+    safeEmeraldSubtle = Color(0x1722C55E),
     warningAmber = Color(0xFFF59E0B),
     warningAmberSubtle = Color(0x1FF59E0B),
     dangerRose = Color(0xFFEF4444),
-    dangerRoseSubtle = Color(0x15EF4444)
+    dangerRoseSubtle = Color(0x17EF4444)
+)
+
+/**
+ * Restrained look-specific palette factory.
+ *
+ * Every look gets its own subtle tonal ink/surface ramp (warm paper for Classic,
+ * quiet charcoal for Cover, matte slate for Lanyard, precision graphite for Flip,
+ * stone/titanium for Wallet, smoked titanium for Holo, pure ink/bone for Poster)
+ * without loud neon accents or unreadable low-contrast gimmicks.
+ */
+internal fun resolvePalette(
+    style: ProfileStyle,
+    isDark: Boolean,
+    amoledDark: Boolean,
+): Palette {
+    if (!isDark) {
+        return when (style) {
+            ProfileStyle.CLASSIC -> LightPalette.copy(
+                pureBlack = Color(0xFFF5F2EA),
+                surfaceDark = Color(0xFFFCFAF5),
+                surfaceCard = Color(0xFFFFFEFA),
+                surfaceElevated = Color(0xFFEDE8DC),
+                surfaceInput = Color(0xFFFAF7F0),
+                hairlineBorder = Color(0xFFDBD4C4),
+                hairlineBorderLight = Color(0xFFC9C0AD),
+                primaryWhite = Color(0xFF1B1915),
+                primaryAccent = Color(0xFF1B1915),
+                textPrimary = Color(0xFF1B1915),
+            )
+            ProfileStyle.COVER -> LightPalette.copy(
+                pureBlack = Color(0xFFEFF0F3),
+                surfaceDark = Color(0xFFFFFFFF),
+                surfaceCard = Color(0xFFFFFFFF),
+                surfaceElevated = Color(0xFFF4F5F7),
+                hairlineBorder = Color(0xFFDFE2E8),
+                hairlineBorderLight = Color(0xFFCFD4DD),
+            )
+            ProfileStyle.LANYARD -> LightPalette.copy(
+                pureBlack = Color(0xFFECEEF1),
+                surfaceDark = Color(0xFFFFFFFF),
+                surfaceCard = Color(0xFFFAFBFD),
+                surfaceElevated = Color(0xFFE8EAEE),
+                hairlineBorder = Color(0xFFD5D9E0),
+                hairlineBorderLight = Color(0xFFC2C8D2),
+            )
+            ProfileStyle.FLIP -> LightPalette.copy(
+                pureBlack = Color(0xFFF0F0F2),
+                surfaceDark = Color(0xFFFFFFFF),
+                surfaceCard = Color(0xFFFCFCFD),
+                surfaceElevated = Color(0xFFE8E8EC),
+                hairlineBorder = Color(0xFFDADADF),
+                hairlineBorderLight = Color(0xFFC6C6CE),
+            )
+            ProfileStyle.WALLET -> LightPalette.copy(
+                pureBlack = Color(0xFFEAE8E3),
+                surfaceDark = Color(0xFFFCFBF9),
+                surfaceCard = Color(0xFFFFFFFF),
+                surfaceElevated = Color(0xFFE5E2DA),
+                surfaceInput = Color(0xFFF8F6F1),
+                hairlineBorder = Color(0xFFD4CFC4),
+                hairlineBorderLight = Color(0xFFC1BBB0),
+                primaryWhite = Color(0xFF141413),
+                primaryAccent = Color(0xFF141413),
+                textPrimary = Color(0xFF141413),
+            )
+            ProfileStyle.HOLO -> LightPalette.copy(
+                pureBlack = Color(0xFFECEFF2),
+                surfaceDark = Color(0xFFF6F8FA),
+                surfaceCard = Color(0xFFFFFFFF),
+                surfaceElevated = Color(0xFFE2E8F0),
+                surfaceInput = Color(0xFFF3F6F9),
+                hairlineBorder = Color(0xFFCFD6E0),
+                hairlineBorderLight = Color(0xFFBAC3D0),
+                primaryWhite = Color(0xFF0F172A),
+                primaryAccent = Color(0xFF0F172A),
+                textPrimary = Color(0xFF0F172A),
+            )
+            ProfileStyle.POSTER -> LightPalette.copy(
+                pureBlack = Color(0xFFF2F0EA),
+                surfaceDark = Color(0xFFFAF9F5),
+                surfaceCard = Color(0xFFFFFFFF),
+                surfaceElevated = Color(0xFFEAE7DF),
+                surfaceInput = Color(0xFFF7F5EF),
+                hairlineBorder = Color(0xFFCAC5B9),
+                hairlineBorderLight = Color(0xFF141414),
+                borderFocused = Color(0xFF141414),
+                primaryWhite = Color(0xFF141414),
+                primaryAccent = Color(0xFF141414),
+                textPrimary = Color(0xFF141414),
+            )
+        }
+    }
+
+    if (amoledDark) {
+        return when (style) {
+            ProfileStyle.CLASSIC -> AmoledPalette.copy(
+                textPrimary = Color(0xFFF3EFE6),
+                primaryWhite = Color(0xFFF3EFE6),
+                primaryAccent = Color(0xFFF3EFE6),
+                hairlineBorder = Color(0xFF23201B),
+                hairlineBorderLight = Color(0xFF332E26),
+            )
+            ProfileStyle.HOLO -> AmoledPalette.copy(
+                surfaceDark = Color(0xFF0B0D10),
+                surfaceCard = Color(0xFF111419),
+                surfaceElevated = Color(0xFF181C22),
+                hairlineBorder = Color(0xFF232933),
+                hairlineBorderLight = Color(0xFF323B48),
+            )
+            ProfileStyle.POSTER -> AmoledPalette.copy(
+                textPrimary = Color(0xFFF4F4EF),
+                primaryWhite = Color(0xFFF4F4EF),
+                primaryAccent = Color(0xFFF4F4EF),
+                hairlineBorder = Color(0xFF2B2B27),
+                hairlineBorderLight = Color(0xFFBDBDB4),
+            )
+            else -> AmoledPalette
+        }
+    }
+
+    return when (style) {
+        ProfileStyle.CLASSIC -> DarkPalette.copy(
+            pureBlack = Color(0xFF100F0D),
+            surfaceDark = Color(0xFF171613),
+            surfaceCard = Color(0xFF1C1A17),
+            surfaceElevated = Color(0xFF24221D),
+            surfaceInput = Color(0xFF141310),
+            hairlineBorder = Color(0xFF2B2822),
+            hairlineBorderLight = Color(0xFF3B362D),
+            borderFocused = Color(0xFF5A5346),
+            primaryWhite = Color(0xFFF3EFE6),
+            primaryAccent = Color(0xFFF3EFE6),
+            textPrimary = Color(0xFFF3EFE6),
+        )
+        ProfileStyle.COVER -> DarkPalette.copy(
+            pureBlack = Color(0xFF0C0D0F),
+            surfaceDark = Color(0xFF141619),
+            surfaceCard = Color(0xFF1A1D22),
+            surfaceElevated = Color(0xFF22262C),
+            surfaceInput = Color(0xFF111316),
+            hairlineBorder = Color(0xFF252930),
+            hairlineBorderLight = Color(0xFF343A44),
+        )
+        ProfileStyle.LANYARD -> DarkPalette.copy(
+            pureBlack = Color(0xFF0D0E10),
+            surfaceDark = Color(0xFF15171A),
+            surfaceCard = Color(0xFF1B1E23),
+            surfaceElevated = Color(0xFF24282F),
+            surfaceInput = Color(0xFF121417),
+            hairlineBorder = Color(0xFF2A2E36),
+            hairlineBorderLight = Color(0xFF3B414D),
+        )
+        ProfileStyle.FLIP -> DarkPalette.copy(
+            pureBlack = Color(0xFF0C0C0D),
+            surfaceDark = Color(0xFF141416),
+            surfaceCard = Color(0xFF1A1A1D),
+            surfaceElevated = Color(0xFF232327),
+            surfaceInput = Color(0xFF111113),
+            hairlineBorder = Color(0xFF2C2C32),
+            hairlineBorderLight = Color(0xFF3D3D46),
+        )
+        ProfileStyle.WALLET -> DarkPalette.copy(
+            pureBlack = Color(0xFF0B0B0C),
+            surfaceDark = Color(0xFF141416),
+            surfaceCard = Color(0xFF1A1A1C),
+            surfaceElevated = Color(0xFF232326),
+            surfaceInput = Color(0xFF111112),
+            hairlineBorder = Color(0xFF2B2B2F),
+            hairlineBorderLight = Color(0xFF3D3D43),
+            primaryWhite = Color(0xFFF4F4F2),
+            primaryAccent = Color(0xFFF4F4F2),
+            textPrimary = Color(0xFFF4F4F2),
+        )
+        ProfileStyle.HOLO -> DarkPalette.copy(
+            pureBlack = Color(0xFF090A0C),
+            surfaceDark = Color(0xFF121418),
+            surfaceCard = Color(0xFF181B21),
+            surfaceElevated = Color(0xFF21252D),
+            surfaceInput = Color(0xFF0F1115),
+            hairlineBorder = Color(0xFF282F3B),
+            hairlineBorderLight = Color(0xFF3A4454),
+            primaryWhite = Color(0xFFE8EDF3),
+            primaryAccent = Color(0xFFE8EDF3),
+            textPrimary = Color(0xFFF1F5F9),
+        )
+        ProfileStyle.POSTER -> DarkPalette.copy(
+            pureBlack = Color(0xFF0A0A0A),
+            surfaceDark = Color(0xFF121212),
+            surfaceCard = Color(0xFF171717),
+            surfaceElevated = Color(0xFF222222),
+            surfaceInput = Color(0xFF0F0F0F),
+            hairlineBorder = Color(0xFF33332E),
+            hairlineBorderLight = Color(0xFFD5D5CE),
+            borderFocused = Color(0xFFF4F4EF),
+            primaryWhite = Color(0xFFF4F4EF),
+            primaryAccent = Color(0xFFF4F4EF),
+            textPrimary = Color(0xFFF4F4EF),
+        )
+    }
+}
+
+/**
+ * The palette in force.
+ *
+ * Combines the active [ProfileStyle] with the dark/light appearance and the
+ * opt-in true-black modifier so every `TrackerColors.*` token stays coherent.
+ */
+private fun activePalette(): Palette = resolvePalette(
+    style = AppSettings.profileStyle,
+    isDark = AppSettings.isDarkNow,
+    amoledDark = AppSettings.amoledDark,
 )
 
 /**
@@ -178,25 +389,11 @@ private val LightPalette = Palette(
 /**
  * The palette in force.
  *
- * The true-black variant layers on top of either dark appearance — explicit
- * Dark, or System while the device is dark — so only the dark branch picks
- * between [DarkPalette] and [AmoledPalette].
- */
-private fun activePalette(): Palette = when {
-    !AppSettings.isDarkNow -> LightPalette
-    AppSettings.amoledDark -> AmoledPalette
-    else -> DarkPalette
-}
-
-/**
- * The palette in force.
- *
  * These used to be plain `val`s on a singleton. They are getters now because
- * the mode is Compose state ([AppSettings.themeMode]): reading a token inside a
- * composition subscribes that composable to theme changes, so flipping the
- * switch in Settings repaints the whole app — including canvas glyphs, which
- * re-read their colours in the draw phase — with no extra plumbing at the ~300
- * call sites.
+ * the mode is Compose state ([AppSettings.themeMode]) and the look is
+ * [AppSettings.profileStyle]: reading a token inside a composition subscribes
+ * that composable to both theme and style changes — including canvas glyphs,
+ * which re-read their colours in the draw phase.
  */
 object TrackerColors {
     private val palette: Palette
