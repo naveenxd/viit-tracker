@@ -51,9 +51,6 @@ import androidx.compose.ui.unit.sp
 
 internal val LocalProfileStyle = staticCompositionLocalOf { ProfileStyle.CLASSIC }
 
-private val Teal = Color(0xFF5EEAD4)
-private val Silver = Color(0xFFCBD2DC)
-
 /** Full-page texture behind the profile. Delegates to the app-wide backdrop. */
 @Composable
 internal fun Modifier.profileBackdrop(style: ProfileStyle): Modifier = appBackdrop(style)
@@ -188,7 +185,7 @@ private fun CardHeading(
             heading(size = 10f, spacing = 3f, color = TrackerColors.TextMuted, font = FontFamily.Monospace)
             Box(
                 Modifier.fillMaxWidth().height(1.dp)
-                    .background(Brush.horizontalGradient(listOf(Teal.copy(alpha = 0.7f), Silver.copy(alpha = 0.4f), Color.Transparent)))
+                    .background(Brush.horizontalGradient(listOf(TitaniumHighlight.copy(alpha = 0.55f), TitaniumSilver.copy(alpha = 0.35f), Color.Transparent)))
             )
         }
 
@@ -242,7 +239,7 @@ internal fun ProfileTabs(active: ProfileSection, onSelect: (ProfileSection) -> U
                 inverted -> Modifier.clip(inner).background(ink)
                 style == ProfileStyle.HOLO -> Modifier.clip(inner)
                     .background(TrackerColors.SurfaceElevated)
-                    .border(1.dp, Brush.horizontalGradient(listOf(Teal, Silver)), inner)
+                    .border(1.dp, Brush.horizontalGradient(listOf(TitaniumHighlight, TitaniumSilver)), inner)
                 else -> Modifier.clip(inner)
                     .background(TrackerColors.SurfaceElevated)
                     .border(1.dp, TrackerColors.HairlineBorderLight, inner)

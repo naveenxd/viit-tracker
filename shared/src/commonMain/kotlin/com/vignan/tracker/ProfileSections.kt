@@ -89,7 +89,7 @@ internal fun gridRows(fields: List<ProfileField>): List<List<ProfileField>> {
 private val Mono = FontFamily.Monospace
 private val Sans = FontFamily.SansSerif
 
-private fun edge() = listOf(Color(0xFFCBD2DC).copy(alpha = 0.5f), Color.Transparent, Color(0xFF5EEAD4).copy(alpha = 0.5f))
+private fun edge() = listOf(TitaniumSilver.copy(alpha = 0.5f), Color.Transparent, TitaniumHighlight.copy(alpha = 0.45f))
 
 /** All sections of one tab. */
 @Composable

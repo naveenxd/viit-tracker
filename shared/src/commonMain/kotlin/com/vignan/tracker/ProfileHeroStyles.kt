@@ -69,8 +69,6 @@ private val HoloInk = Color(0xFF0C0D0F)
 private val HoloInkTop = Color(0xFF17191D)
 private val HoloText = Color(0xFFF3F4F6)
 private val HoloMuted = Color(0xFF9AA0A9)
-private val HoloSilver = Color(0xFFCBD2DC)
-private val HoloTeal = Color(0xFF5EEAD4)
 
 /**
  * A collectible that responds to the phone's own movement.
@@ -109,7 +107,7 @@ fun HoloHero(data: ProfileHeroData, modifier: Modifier, active: Boolean) {
                     val center = Offset(size.width * (0.5f - t.x * 0.05f), size.height * (0.34f - t.y * 0.05f))
                     var r = 24f
                     while (r < size.width * 1.2f) {
-                        drawCircle(HoloSilver.copy(alpha = 0.07f), r, center, style = Stroke(1f))
+                        drawCircle(TitaniumSilver.copy(alpha = 0.07f), r, center, style = Stroke(1f))
                         r += 13f
                     }
                 }
@@ -195,7 +193,7 @@ private fun Modifier.drawWithTiltFoil(
     // Soft diagonal glare.
     drawRect(
         Brush.linearGradient(
-            colors = listOf(Color.Transparent, Color.White.copy(alpha = 0.09f), HoloTeal.copy(alpha = 0.06f), Color.Transparent),
+            colors = listOf(Color.Transparent, Color.White.copy(alpha = 0.09f), TitaniumHighlight.copy(alpha = 0.06f), Color.Transparent),
             start = Offset(w * (0.05f - t.x * 0.9f), h * (0f - t.y * 0.4f)),
             end = Offset(w * (0.65f - t.x * 0.9f), h * (1f - t.y * 0.4f))
         )
@@ -213,9 +211,9 @@ private fun Modifier.drawWithTiltFoil(
     drawRoundRect(
         brush = Brush.linearGradient(
             listOf(
-                HoloSilver.copy(alpha = 0.40f),
-                HoloTeal.copy(alpha = 0.25f),
-                HoloSilver.copy(alpha = 0.18f),
+                TitaniumSilver.copy(alpha = 0.40f),
+                TitaniumHighlight.copy(alpha = 0.25f),
+                TitaniumSilver.copy(alpha = 0.18f),
             )
         ),
         cornerRadius = CornerRadius(radius),

@@ -89,8 +89,6 @@ internal fun semesterViews(marks: MarksInfo): List<SemesterView> {
 
 private val Mono = FontFamily.Monospace
 private val Sans = FontFamily.SansSerif
-private val Teal = Color(0xFF5EEAD4)
-private val Silver = Color(0xFFCBD2DC)
 
 private fun gradeColor(grade: String?): Color = when (grade?.uppercase()) {
     "S", "A" -> TrackerColors.SafeEmerald
@@ -237,7 +235,7 @@ private fun Overview(style: ProfileStyle, marks: MarksInfo) {
 
         ProfileStyle.HOLO -> ProfileCard(title = null) {
             val track = TrackerColors.HairlineBorderLight
-            val fill = Brush.sweepGradient(listOf(Teal, Silver, Teal))
+            val fill = Brush.sweepGradient(listOf(TitaniumHighlight, TitaniumSilver, TitaniumHighlight))
             val share = ((cgpa.toFloatOrNull() ?: 0f) / 10f).coerceIn(0f, 1f)
             Column(
                 Modifier.align(Alignment.CenterHorizontally).size(170.dp).drawBehind {
@@ -296,7 +294,7 @@ private fun Trend(style: ProfileStyle, views: List<SemesterView>, current: Semes
                 val sgpa = view.results?.sgpa?.toFloatOrNull()
                 val fill = when {
                     !on -> Brush.verticalGradient(listOf(TrackerColors.SurfaceElevated, TrackerColors.SurfaceElevated))
-                    style == ProfileStyle.HOLO -> Brush.verticalGradient(listOf(Teal, Silver))
+                    style == ProfileStyle.HOLO -> Brush.verticalGradient(listOf(TitaniumHighlight, TitaniumSilver))
                     else -> Brush.verticalGradient(listOf(TrackerColors.PrimaryWhite, TrackerColors.PrimaryWhite))
                 }
                 Column(
@@ -501,7 +499,7 @@ private fun HoloSubject(s: SubjectView, modifier: Modifier) {
         modifier
             .clip(shape)
             .background(TrackerColors.SurfaceElevated)
-            .border(1.dp, Brush.linearGradient(listOf(Silver.copy(alpha = 0.5f), Color.Transparent, Teal.copy(alpha = 0.5f))), shape)
+            .border(1.dp, Brush.linearGradient(listOf(TitaniumSilver.copy(alpha = 0.5f), Color.Transparent, TitaniumHighlight.copy(alpha = 0.45f))), shape)
             .padding(horizontal = 6.dp, vertical = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(2.dp)
