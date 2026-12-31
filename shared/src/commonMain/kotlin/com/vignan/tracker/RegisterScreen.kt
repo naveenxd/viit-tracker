@@ -452,16 +452,17 @@ private fun RegisterFilterBar(
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         // Search box
+        val searchShape = RoundedCornerShape(lookSpecOf(LocalAppLook.current).insetRadius)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(40.dp)
-                .clip(RoundedCornerShape(10.dp))
+                .clip(searchShape)
                 .background(TrackerColors.SurfaceInput)
                 .border(
                     1.dp,
                     if (searchQuery.isNotEmpty()) TrackerColors.BorderFocused else TrackerColors.HairlineBorder,
-                    RoundedCornerShape(10.dp)
+                    searchShape
                 )
                 .padding(horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -678,9 +679,7 @@ private fun RegisterDayCard(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(TrackerColors.SurfaceDark)
-            .border(1.dp, TrackerColors.HairlineBorder, RoundedCornerShape(12.dp))
+            .lookCard(tier = LookSurfaceTier.STANDARD)
             .padding(14.dp)
     ) {
         Row(
@@ -751,11 +750,12 @@ private fun RegisterSubjectChip(subject: String, status: String) {
     val wasAbsent = normalized.any { it == 'A' }
     val accent = if (wasAbsent) TrackerColors.DangerRose else TrackerColors.SafeEmerald
 
+    val chipShape = RoundedCornerShape(lookSpecOf(LocalAppLook.current).chipRadius)
     Box(
         modifier = Modifier
-            .clip(RoundedCornerShape(6.dp))
+            .clip(chipShape)
             .background(accent.copy(alpha = 0.12f))
-            .border(1.dp, accent.copy(alpha = 0.42f), RoundedCornerShape(6.dp))
+            .border(1.dp, accent.copy(alpha = 0.42f), chipShape)
             .padding(horizontal = 7.dp, vertical = 4.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -876,9 +876,7 @@ private fun RegisterRawView(register: AttendanceRegisterResponse) {
             modifier = Modifier
                 .fillMaxWidth()
                 .wrapContentHeight()
-                .clip(RoundedCornerShape(12.dp))
-                .background(TrackerColors.SurfaceDark)
-                .border(1.dp, TrackerColors.HairlineBorder, RoundedCornerShape(12.dp))
+                .lookCard(tier = LookSurfaceTier.STANDARD)
                 .padding(bottom = 10.dp)
         ) {
             // Frozen left column — subject names, one per row.
@@ -1278,7 +1276,7 @@ private fun registerShortName(raw: String): String =
     raw.split(" - ").first().trim().uppercase().ifBlank { "SUBJECT" }
 
 /** "05/08" -> "08"; null when header isn't a DD/MM date. */
-private fun dateMonthKey(date: String): String? {
+internal fun dateMonthKey(date: String): String? {
     val parts = date.trim().split("/")
     if (parts.size < 2) return null
     val mm = parts[1].trim().toIntOrNull() ?: return null
