@@ -787,7 +787,7 @@ internal fun reportStatusColor(percentage: Double): Color =
 private fun statusLabel(percentage: Double): String =
     attendanceStatus(percentage, AppSettings.targetPct).label
 
-/** Thin rounded progress bar, animated into place. */
+/** Look-aware animated progress bar shared by Report summary, subject rows, and drill-down sheet. */
 @Composable
 internal fun ReportProgressBar(fraction: Double, color: Color, height: Int = 6) {
     val progress by animateFloatAsState(
@@ -795,25 +795,12 @@ internal fun ReportProgressBar(fraction: Double, color: Color, height: Int = 6) 
         animationSpec = motionTween(Motion.Progress),
         label = "reportProgress"
     )
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(height.dp)
-            .clip(CircleShape)
-            .background(TrackerColors.HairlineBorder)
-    ) {
-        // fillMaxWidth(fraction) needs a positive fraction, so a 0% bar (or a
-        // still-animating 0) just leaves the empty track showing.
-        if (progress > 0.001f) {
-            Box(
-                modifier = Modifier
-                    .height(height.dp)
-                    .fillMaxWidth(progress)
-                    .clip(CircleShape)
-                    .background(color)
-            )
-        }
-    }
+    LookProgressBar(
+        progress = progress,
+        color = color,
+        height = height.dp,
+        look = LocalAppLook.current
+    )
 }
 
 @Composable
@@ -834,6 +821,7 @@ private fun ReportSummaryCard(report: AttendanceReportResponse, rangeLabel: Stri
     val pctColor = reportStatusColor(aggregate.percentage)
     val missed = (aggregate.held - aggregate.attended).coerceAtLeast(0)
     val look = LocalAppLook.current
+    val fonts = rememberLookFonts(look)
 
     LookFeatureCard(
         tag = "OVERALL ATTENDANCE",
@@ -873,23 +861,23 @@ private fun ReportSummaryCard(report: AttendanceReportResponse, rangeLabel: Stri
             Text(
                 text = formatPercentage(aggregate.percentage),
                 color = pctColor,
-                fontSize = 34.sp,
-                fontWeight = FontWeight.Black,
-                fontFamily = FontFamily.Monospace
+                fontSize = if (look == ProfileStyle.POSTER) 48.sp else 36.sp,
+                fontWeight = if (look == ProfileStyle.CLASSIC) FontWeight.Black else fonts.numberWeight,
+                fontFamily = if (look == ProfileStyle.CLASSIC) FontFamily.Monospace else fonts.number
             )
             Spacer(modifier = Modifier.width(8.dp))
             Text(
-                text = "attendance",
+                text = if (look == ProfileStyle.POSTER) "ATTENDANCE" else "attendance",
                 color = TrackerColors.TextMuted,
                 fontSize = 10.sp,
                 fontFamily = FontFamily.Monospace,
-                modifier = Modifier.padding(bottom = 5.dp)
+                modifier = Modifier.padding(bottom = if (look == ProfileStyle.POSTER) 8.dp else 5.dp)
             )
         }
 
         Spacer(modifier = Modifier.height(12.dp))
 
-        ReportProgressBar(fraction = aggregate.percentage / 100.0, color = pctColor)
+        LookProgressBar(progress = (aggregate.percentage / 100.0).toFloat(), color = pctColor, height = 5.dp, look = look)
 
         Spacer(modifier = Modifier.height(16.dp))
 
@@ -925,19 +913,26 @@ private fun ReportStat(label: String, value: String, modifier: Modifier = Modifi
 
 @Composable
 internal fun ReportStatusPill(percentage: Double) {
+    val look = LocalAppLook.current
     val color = reportStatusColor(percentage)
+    val label = lookStatusLabel(statusLabel(percentage), look)
+    val shape = when (look) {
+        ProfileStyle.POSTER -> RoundedCornerShape(2.dp)
+        ProfileStyle.LANYARD, ProfileStyle.WALLET, ProfileStyle.FLIP -> RoundedCornerShape(6.dp)
+        else -> CircleShape
+    }
     Box(
         modifier = Modifier
-            .clip(CircleShape)
-            .background(color.copy(alpha = 0.14f))
-            .border(1.dp, color.copy(alpha = 0.45f), CircleShape)
+            .clip(shape)
+            .background(if (look == ProfileStyle.POSTER) TrackerColors.PrimaryWhite else color.copy(alpha = 0.14f))
+            .border(1.dp, if (look == ProfileStyle.POSTER) TrackerColors.PrimaryWhite else color.copy(alpha = 0.45f), shape)
             .padding(horizontal = 10.dp, vertical = 4.dp)
     ) {
         Text(
-            text = statusLabel(percentage),
-            color = color,
+            text = label,
+            color = if (look == ProfileStyle.POSTER) TrackerColors.PureBlack else color,
             fontSize = 8.sp,
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight.Black,
             fontFamily = FontFamily.Monospace,
             letterSpacing = 1.sp
         )

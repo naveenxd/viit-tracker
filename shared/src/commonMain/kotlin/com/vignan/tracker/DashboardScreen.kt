@@ -216,7 +216,8 @@ fun DashboardScreen(
                         modifier = Modifier.fillMaxSize()
                     )
                 } else {
-                    val pullState = rememberPullToRefreshState()
+                    val look = LocalAppLook.current
+    val pullState = rememberPullToRefreshState()
                     val pullActive = if (tab == MainNavTab.ATTENDANCE) isReportLoading else isRefreshing
                     PullToRefreshBox(
                         isRefreshing = pullActive,
@@ -250,40 +251,36 @@ fun DashboardScreen(
                         when (tab) {
                             MainNavTab.HOME -> {
                                 val statusColor = attendanceStatusColor(hasData, overallPercentage)
+                                val branchSem = listOfNotNull(
+                                    liveResponse?.profile?.branch?.takeIf { it.isNotBlank() },
+                                    liveResponse?.profile?.semester?.takeIf { it.isNotBlank() }
+                                ).joinToString("  ·  ")
 
-                                item {
-                                    // Home's header keeps its identity content (greeting, name,
-                                    // roll, branch/semester) but now shares the exact header
-                                    // rhythm every other tab uses — plus the settings gear.
-                                    ScreenHeader(
-                                        eyebrow = timeGreeting(),
-                                        title = displayName(data?.studentName.orEmpty()),
-                                        titleSuffix = data?.rollNumber
-                                            ?.takeIf { it.isNotBlank() }
-                                            ?.let { "($it)" },
-                                        subtitle = listOfNotNull(
-                                            liveResponse?.profile?.branch?.takeIf { it.isNotBlank() },
-                                            liveResponse?.profile?.semester?.takeIf { it.isNotBlank() }
-                                        ).joinToString("  ·  ").ifBlank { "Attendance overview" },
-                                        onSettingsClick = { showSettings = true },
-                                        trailing = {
-                                            StatusPill(
-                                                hasData = hasData,
-                                                overallPercentage = overallPercentage,
-                                                statusColor = statusColor
-                                            )
-                                        }
-                                    )
+                                if (look != ProfileStyle.COVER && look != ProfileStyle.LANYARD) {
+                                    item {
+                                        ScreenHeader(
+                                            eyebrow = timeGreeting(),
+                                            title = displayName(data?.studentName.orEmpty()),
+                                            titleSuffix = data?.rollNumber
+                                                ?.takeIf { it.isNotBlank() }
+                                                ?.let { "($it)" },
+                                            subtitle = branchSem.ifBlank { "Attendance overview" },
+                                            onSettingsClick = { showSettings = true },
+                                            trailing = {
+                                                StatusPill(
+                                                    hasData = hasData,
+                                                    overallPercentage = overallPercentage,
+                                                    statusColor = statusColor
+                                                )
+                                            }
+                                        )
+                                    }
                                 }
 
                                 item {
                                     val homeSkips = if (hasData) {
                                         skippablePeriods(totalAttended, totalConducted, AppSettings.targetPct)
                                     } else 0
-                                    val branchSem = listOfNotNull(
-                                        liveResponse?.profile?.branch?.takeIf { it.isNotBlank() },
-                                        liveResponse?.profile?.semester?.takeIf { it.isNotBlank() }
-                                    ).joinToString(" · ")
                                     StyledHeroAttendanceCard(
                                         overallPercentage = overallPercentage,
                                         totalAttended = totalAttended,
@@ -293,7 +290,9 @@ fun DashboardScreen(
                                         branchSemester = branchSem,
                                         rollNumber = data?.rollNumber.orEmpty(),
                                         hasData = hasData,
-                                        dataVersion = dataVersion
+                                        dataVersion = dataVersion,
+                                        greeting = timeGreeting(),
+                                        onSettingsClick = { showSettings = true }
                                     )
                                 }
 
@@ -536,39 +535,67 @@ private fun SkipsPanel(liveResponse: LiveAttendanceResponse?, hasData: Boolean, 
     val isSafe = skips?.status?.equals("Safe", ignoreCase = true) ?: true
     val accent = if (isSafe) TrackerColors.SafeEmerald else TrackerColors.DangerRose
     val waiting = !hasData || skips == null
+    val look = LocalAppLook.current
+    val fonts = rememberLookFonts(look)
+    val labelText = when {
+        waiting -> "syncing"
+        isSafe -> "can skip"
+        else -> "must attend"
+    }
 
-    Box(
-        modifier = modifier
-            .lookCard(tier = LookSurfaceTier.STANDARD)
-            .padding(14.dp),
-        contentAlignment = Alignment.CenterStart
+    LookStyledPanel(
+        title = if (look == ProfileStyle.CLASSIC) labelText else "Buffer",
+        index = if (look == ProfileStyle.POSTER) "03" else null,
+        trailing = if (look == ProfileStyle.CLASSIC) null else {
+            {
+                Box(
+                    modifier = Modifier
+                        .size(6.dp)
+                        .clip(CircleShape)
+                        .background(
+                            when {
+                                waiting -> TrackerColors.TextSubtle
+                                look == ProfileStyle.LANYARD -> TrackerColors.PureBlack
+                                else -> accent
+                            }
+                        )
+                )
+            }
+        },
+        modifier = modifier,
+        look = look,
     ) {
         Column(
             modifier = Modifier.fillMaxHeight(),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
-            // Status label
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    modifier = Modifier
-                        .size(5.dp)
-                        .clip(CircleShape)
-                        .background(if (waiting) TrackerColors.TextSubtle else accent)
-                )
-                Spacer(modifier = Modifier.width(6.dp))
+            if (look == ProfileStyle.CLASSIC) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        modifier = Modifier
+                            .size(5.dp)
+                            .clip(CircleShape)
+                            .background(if (waiting) TrackerColors.TextSubtle else accent)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = labelText,
+                        color = if (waiting) TrackerColors.TextSubtle else accent,
+                        fontSize = 10.sp,
+                        fontFamily = FontFamily.SansSerif
+                    )
+                }
+            } else {
                 Text(
-                    text = when {
-                        waiting -> "syncing"
-                        isSafe -> "can skip"
-                        else -> "must attend"
-                    },
+                    text = if (look == ProfileStyle.POSTER || look == ProfileStyle.WALLET) labelText.uppercase() else labelText,
                     color = if (waiting) TrackerColors.TextSubtle else accent,
-                    fontSize = 10.sp,
-                    fontFamily = FontFamily.SansSerif
+                    fontSize = 9.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    fontFamily = FontFamily.Monospace,
+                    letterSpacing = 0.6.sp
                 )
             }
 
-            // Big number
             Row(
                 verticalAlignment = Alignment.Bottom,
                 modifier = Modifier.fillMaxWidth()
@@ -579,23 +606,30 @@ private fun SkipsPanel(liveResponse: LiveAttendanceResponse?, hasData: Boolean, 
                         isSafe -> "${skips.periods}"
                         else -> "${skips.classesNeededToRecover}"
                     },
-                    color = if (waiting) TrackerColors.TextMuted else TrackerColors.TextPrimary,
-                    fontSize = 30.sp,
-                    fontWeight = FontWeight.Black,
-                    fontFamily = FontFamily.Monospace,
+                    color = when {
+                        waiting -> TrackerColors.TextMuted
+                        look == ProfileStyle.COVER && isSafe -> TrackerColors.SafeEmerald
+                        else -> TrackerColors.TextPrimary
+                    },
+                    fontSize = when (look) {
+                        ProfileStyle.POSTER -> 40.sp
+                        ProfileStyle.CLASSIC -> 30.sp
+                        else -> 32.sp
+                    },
+                    fontWeight = if (look == ProfileStyle.CLASSIC) FontWeight.Black else fonts.numberWeight,
+                    fontFamily = if (look == ProfileStyle.CLASSIC) FontFamily.Monospace else fonts.number,
                     letterSpacing = (-0.5).sp
                 )
                 Spacer(modifier = Modifier.width(5.dp))
                 Text(
                     text = if (isSafe || waiting) "periods" else "classes",
                     color = TrackerColors.TextSecondary,
-                    fontSize = 11.sp,
-                    fontFamily = FontFamily.SansSerif,
-                    modifier = Modifier.padding(bottom = 4.dp)
+                    fontSize = 10.5.sp,
+                    fontFamily = fonts.body,
+                    modifier = Modifier.padding(bottom = 5.dp)
                 )
             }
 
-            // Context
             Text(
                 text = when {
                     waiting -> "Snapshot pending"
@@ -604,7 +638,7 @@ private fun SkipsPanel(liveResponse: LiveAttendanceResponse?, hasData: Boolean, 
                 },
                 color = TrackerColors.TextMuted,
                 fontSize = 10.sp,
-                fontFamily = FontFamily.SansSerif,
+                fontFamily = if (look == ProfileStyle.WALLET || look == ProfileStyle.POSTER) FontFamily.Monospace else FontFamily.SansSerif,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -614,24 +648,55 @@ private fun SkipsPanel(liveResponse: LiveAttendanceResponse?, hasData: Boolean, 
 
 @Composable
 private fun StatusPill(hasData: Boolean, overallPercentage: Double, statusColor: Color) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(
+    val look = LocalAppLook.current
+    val base = if (hasData) attendanceStatus(overallPercentage).label else "SYNCING"
+    val label = lookStatusLabel(base, look)
+    val shape = when (look) {
+        ProfileStyle.POSTER -> RoundedCornerShape(2.dp)
+        ProfileStyle.LANYARD, ProfileStyle.WALLET, ProfileStyle.FLIP -> RoundedCornerShape(6.dp)
+        else -> CircleShape
+    }
+    if (look == ProfileStyle.CLASSIC) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                modifier = Modifier
+                    .size(5.dp)
+                    .clip(CircleShape)
+                    .background(statusColor)
+            )
+            Spacer(modifier = Modifier.width(5.dp))
+            Text(
+                text = label,
+                color = statusColor,
+                fontSize = 10.sp,
+                fontFamily = FontFamily.SansSerif
+            )
+        }
+    } else {
+        Row(
             modifier = Modifier
-                .size(5.dp)
-                .clip(CircleShape)
-                .background(statusColor)
-        )
-        Spacer(modifier = Modifier.width(5.dp))
-        Text(
-            text = if (hasData) {
-                attendanceStatus(overallPercentage).label
-            } else {
-                "SYNCING"
-            },
-            color = statusColor,
-            fontSize = 10.sp,
-            fontFamily = FontFamily.SansSerif
-        )
+                .clip(shape)
+                .background(if (look == ProfileStyle.POSTER) TrackerColors.PrimaryWhite else statusColor.copy(alpha = 0.14f))
+                .border(1.dp, if (look == ProfileStyle.POSTER) TrackerColors.PrimaryWhite else statusColor.copy(alpha = 0.45f), shape)
+                .padding(horizontal = 8.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(5.dp)
+                    .clip(CircleShape)
+                    .background(if (look == ProfileStyle.POSTER) TrackerColors.PureBlack else statusColor)
+            )
+            Spacer(modifier = Modifier.width(5.dp))
+            Text(
+                text = label,
+                color = if (look == ProfileStyle.POSTER) TrackerColors.PureBlack else statusColor,
+                fontSize = 8.5.sp,
+                fontWeight = FontWeight.Black,
+                fontFamily = FontFamily.Monospace,
+                letterSpacing = 0.6.sp
+            )
+        }
     }
 }
 
@@ -645,32 +710,19 @@ private fun TodayPanel(
     modifier: Modifier = Modifier
 ) {
     val entries = liveResponse?.attendance?.today.orEmpty()
-
-
     val nowMs = System.currentTimeMillis()
     val parsed = entries.map { it to parseLooseDate(it.date) }
     val entry = parsed.firstOrNull { isSameCalendarDay(it.second, nowMs) }?.first
         ?: parsed.lastOrNull { it.second == null }?.first
+    val look = LocalAppLook.current
 
-    // fillMaxHeight: when StatRow stretches this card to its neighbour's
-    // height, the title stays pinned to the top and the status sits at the
-    // bottom instead of everything clumping in the middle.
-    Box(
-        modifier = modifier
-            .lookCard(tier = LookSurfaceTier.STANDARD)
-            .padding(14.dp),
-        contentAlignment = Alignment.CenterStart
+    LookStyledPanel(
+        title = if (look == ProfileStyle.CLASSIC) "Today attendance status" else "Today status",
+        index = if (look == ProfileStyle.POSTER) "02" else null,
+        modifier = modifier,
+        look = look,
     ) {
         Column(modifier = Modifier.fillMaxHeight()) {
-            Text(
-                text = "Today attendance status",
-                color = TrackerColors.TextPrimary,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Bold,
-                fontFamily = FontFamily.SansSerif,
-                maxLines = 1
-            )
-
             Spacer(modifier = Modifier.weight(1f))
 
             when {
@@ -680,14 +732,8 @@ private fun TodayPanel(
                     fontSize = 11.sp,
                     fontFamily = FontFamily.SansSerif
                 )
-                entry == null -> Text(
+                entry == null || entry.badges.isEmpty() -> Text(
                     text = "No attendance recorded for today yet.",
-                    color = TrackerColors.TextSubtle,
-                    fontSize = 11.sp,
-                    fontFamily = FontFamily.SansSerif
-                )
-                entry.badges.isEmpty() -> Text(
-                    text = "No attendance recorded for today.",
                     color = TrackerColors.TextSubtle,
                     fontSize = 11.sp,
                     fontFamily = FontFamily.SansSerif
@@ -712,33 +758,51 @@ private fun TodayPanel(
 @Composable
 private fun TodayBadgeChip(subject: String, status: String) {
     val normalized = status.trim().uppercase().replace(" ", "")
-    // Portal tokens are P/A runs: "P", "PP", "PPP"… all present; "A", "AA"… all
-    // absent. Any A in the cell means the subject was skipped at least once.
     val wasAbsent = normalized.any { it == 'A' }
     val accent = if (wasAbsent) TrackerColors.DangerRose else TrackerColors.SafeEmerald
-
-    val chipShape = RoundedCornerShape(lookSpecOf(LocalAppLook.current).chipRadius)
+    val look = LocalAppLook.current
+    val chipShape = RoundedCornerShape(lookSpecOf(look).chipRadius)
+    val isPosterAbsent = look == ProfileStyle.POSTER && wasAbsent
     Box(
         modifier = Modifier
             .clip(chipShape)
-            .background(accent.copy(alpha = 0.14f))
-            .border(1.dp, accent.copy(alpha = 0.45f), chipShape)
+            .background(
+                when {
+                    isPosterAbsent -> TrackerColors.PrimaryWhite
+                    look == ProfileStyle.HOLO -> TrackerColors.SurfaceElevated
+                    else -> accent.copy(alpha = 0.14f)
+                }
+            )
+            .border(
+                width = if (look == ProfileStyle.POSTER) 1.2.dp else 1.dp,
+                color = when {
+                    isPosterAbsent -> TrackerColors.PrimaryWhite
+                    look == ProfileStyle.POSTER -> TrackerColors.HairlineBorderLight
+                    else -> accent.copy(alpha = 0.45f)
+                },
+                shape = chipShape
+            )
             .padding(horizontal = 7.dp, vertical = 4.dp)
     ) {
+        val textColor = when {
+            isPosterAbsent -> TrackerColors.PureBlack
+            look == ProfileStyle.POSTER -> TrackerColors.TextPrimary
+            else -> accent
+        }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 text = shortSubjectName(subject),
-                color = accent,
-                fontSize = 11.sp,
+                color = textColor,
+                fontSize = 10.5.sp,
                 fontWeight = FontWeight.Bold,
                 fontFamily = FontFamily.Monospace,
                 maxLines = 1
             )
-            Spacer(modifier = Modifier.width(4.dp))
+            Spacer(modifier = Modifier.width(3.dp))
             Text(
                 text = ": $normalized",
-                color = accent,
-                fontSize = 11.sp,
+                color = if (look == ProfileStyle.POSTER && !isPosterAbsent) accent else textColor,
+                fontSize = 10.5.sp,
                 fontWeight = FontWeight.Black,
                 fontFamily = FontFamily.Monospace
             )
@@ -760,13 +824,16 @@ private fun FetchAttendanceButton(
     hasData: Boolean,
     onClick: () -> Unit
 ) {
+    val look = LocalAppLook.current
+    val isPoster = look == ProfileStyle.POSTER
+    val fonts = rememberLookFonts(look)
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .height(46.dp)
-            .lookCard(tier = LookSurfaceTier.INSET)
+            .lookCard(tier = LookSurfaceTier.INSET, look = look)
             .pressClickable(enabled = !isLoading) { onClick() }
-            .padding(horizontal = 16.dp),
+            .padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (isLoading) {
@@ -777,27 +844,32 @@ private fun FetchAttendanceButton(
             )
             Spacer(modifier = Modifier.width(10.dp))
             Text(
-                text = "Fetching…",
+                text = if (isPoster) "FETCHING…" else "Fetching…",
                 color = TrackerColors.TextMuted,
-                fontSize = 13.sp,
-                fontFamily = FontFamily.SansSerif
+                fontSize = 12.sp,
+                fontFamily = if (isPoster || look == ProfileStyle.WALLET) FontFamily.Monospace else fonts.body,
+                maxLines = 1
             )
         } else {
             Text(
                 text = "↻",
-                color = TrackerColors.TextSubtle,
-                fontSize = 14.sp
+                color = if (isPoster) TrackerColors.TextPrimary else TrackerColors.TextSubtle,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold
             )
             Spacer(modifier = Modifier.width(8.dp))
             Text(
-                text = "Refresh attendance",
-                color = TrackerColors.TextSecondary,
-                fontSize = 13.sp,
-                fontFamily = FontFamily.SansSerif,
+                text = if (isPoster) "REFRESH" else "Refresh",
+                color = TrackerColors.TextPrimary,
+                fontSize = if (isPoster) 11.sp else 12.5.sp,
+                fontWeight = if (isPoster) FontWeight.Black else FontWeight.Medium,
+                fontFamily = if (isPoster || look == ProfileStyle.WALLET) FontFamily.Monospace else fonts.body,
+                letterSpacing = if (isPoster) 0.8.sp else 0.sp,
                 maxLines = 1
             )
         }
 
+        Spacer(modifier = Modifier.width(12.dp))
         Spacer(modifier = Modifier.weight(1f))
 
         Row(
@@ -809,19 +881,21 @@ private fun FetchAttendanceButton(
                 Text(
                     text = "$durationText ⚡",
                     color = TrackerColors.SafeEmerald,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Medium,
+                    fontSize = 10.5.sp,
+                    fontWeight = FontWeight.Bold,
                     fontFamily = FontFamily.Monospace,
-                    maxLines = 1
+                    maxLines = 1,
+                    softWrap = false
                 )
             }
             if (hasData) {
                 Text(
                     text = formatFetchedAt(scrapedAt),
                     color = TrackerColors.TextSubtle,
-                    fontSize = 11.sp,
+                    fontSize = 10.5.sp,
                     fontFamily = FontFamily.Monospace,
                     maxLines = 1,
+                    softWrap = false,
                     overflow = TextOverflow.Ellipsis
                 )
             }

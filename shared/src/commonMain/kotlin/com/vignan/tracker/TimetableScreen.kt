@@ -316,8 +316,8 @@ private fun PeriodRowCard(
                     text = name,
                     color = TrackerColors.TextPrimary,
                     fontSize = 14.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    fontFamily = FontFamily.SansSerif,
+                    fontWeight = if (look == ProfileStyle.POSTER) FontWeight.Black else FontWeight.SemiBold,
+                    fontFamily = rememberLookFonts(look).body,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )

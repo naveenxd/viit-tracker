@@ -603,58 +603,27 @@ fun ProjectionCard(
         } ?: emptyList()
     }
 
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .lookCard(tier = LookSurfaceTier.STANDARD)
-            .padding(16.dp)
-    ) {
-        Column {
-            // Header in two shared rows: the name and its "i" sit with the range
-            // control up top, the hint (or the mark count) shares the second row
-            // with Reset. Stacking the icon over the chips made the right side a
-            // row taller than the left, which left the hint sitting in dead space.
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(
-                    modifier = Modifier.weight(1f),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "ATTENDANCE PROJECTION",
-                        color = TrackerColors.TextMuted,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold,
-                        fontFamily = FontFamily.Monospace,
-                        letterSpacing = 1.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false)
+    val look = LocalAppLook.current
+    LookStyledPanel(
+        title = if (look == ProfileStyle.CLASSIC) "ATTENDANCE PROJECTION" else "Projection",
+        index = if (look == ProfileStyle.POSTER) "05" else null,
+        trailing = {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                ProjectionInfoButton(onClick = { showHelp = true })
+                Spacer(modifier = Modifier.width(6.dp))
+                PROJECTION_RANGES.forEach { r ->
+                    RangeChip(
+                        label = "${r}D",
+                        selected = range == r,
+                        onClick = { range = r }
                     )
-
-                    Spacer(modifier = Modifier.width(6.dp))
-
-                    ProjectionInfoButton(onClick = { showHelp = true })
-                }
-
-                Spacer(modifier = Modifier.width(8.dp))
-
-                Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                    PROJECTION_RANGES.forEach { r ->
-                        RangeChip(
-                            label = "${r}D",
-                            selected = range == r,
-                            onClick = { range = r }
-                        )
-                    }
                 }
             }
-
-            Spacer(modifier = Modifier.height(3.dp))
-
+        },
+        modifier = modifier.fillMaxWidth(),
+        look = look,
+    ) {
+        Column {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -853,24 +822,47 @@ private fun ProjectionInfoButton(onClick: () -> Unit) {
 
 @Composable
 private fun RangeChip(label: String, selected: Boolean, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(lookSpecOf(LocalAppLook.current).chipRadius)
+    val look = LocalAppLook.current
+    val spec = lookSpecOf(look)
+    val shape = RoundedCornerShape(spec.chipRadius)
+    val inverted = selected && (spec.navPillInverted || look == ProfileStyle.POSTER)
+    val isLanyardHeader = look == ProfileStyle.LANYARD
     Box(
         modifier = Modifier
             .clip(shape)
-            .background(if (selected) TrackerColors.SurfaceElevated else Color.Transparent)
+            .background(
+                when {
+                    isLanyardHeader && selected -> TrackerColors.PureBlack
+                    inverted -> TrackerColors.PrimaryWhite
+                    selected -> TrackerColors.SurfaceElevated
+                    else -> Color.Transparent
+                }
+            )
             .border(
                 1.dp,
-                if (selected) TrackerColors.HairlineBorderLight else Color.Transparent,
+                when {
+                    isLanyardHeader && selected -> TrackerColors.PureBlack
+                    inverted -> TrackerColors.PrimaryWhite
+                    selected && look == ProfileStyle.HOLO -> TitaniumHighlight.copy(alpha = 0.6f)
+                    selected -> TrackerColors.HairlineBorderLight
+                    else -> Color.Transparent
+                },
                 shape
             )
             .pressClickable { onClick() }
-            .padding(horizontal = 8.dp, vertical = 4.dp)
+            .padding(horizontal = 7.dp, vertical = 3.dp)
     ) {
         Text(
             text = label,
-            color = if (selected) TrackerColors.PrimaryWhite else TrackerColors.TextMuted,
-            fontSize = 11.sp,
-            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+            color = when {
+                isLanyardHeader && selected -> TrackerColors.PrimaryWhite
+                isLanyardHeader -> TrackerColors.PureBlack.copy(alpha = 0.65f)
+                inverted -> TrackerColors.PureBlack
+                selected -> TrackerColors.PrimaryWhite
+                else -> TrackerColors.TextMuted
+            },
+            fontSize = 10.sp,
+            fontWeight = if (selected) FontWeight.Black else FontWeight.Medium,
             fontFamily = FontFamily.Monospace
         )
     }

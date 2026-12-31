@@ -416,9 +416,9 @@ fun ExpressiveFloatingPillNavBar(
                                                 tab.label.length >= 9 -> 10.5.sp
                                                 else -> 11.sp
                                             },
-                                            fontWeight = FontWeight.SemiBold,
-                                            fontFamily = FontFamily.SansSerif,
-                                            letterSpacing = 0.5.sp,
+                                            fontWeight = if (invertedPill) FontWeight.Black else FontWeight.SemiBold,
+                                            fontFamily = if (look == ProfileStyle.WALLET || look == ProfileStyle.FLIP) FontFamily.Monospace else FontFamily.SansSerif,
+                                            letterSpacing = if (invertedPill) 0.7.sp else 0.5.sp,
                                             maxLines = 1,
                                             softWrap = false
                                         )

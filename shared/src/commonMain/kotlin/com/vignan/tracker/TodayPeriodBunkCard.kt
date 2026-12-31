@@ -165,24 +165,25 @@ internal fun TodayPeriodBunkCard(
         else -> TrackerColors.TextMuted
     }
 
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .lookCard(tier = LookSurfaceTier.STANDARD)
-            .padding(horizontal = 14.dp, vertical = 14.dp)
+    val look = LocalAppLook.current
+    LookStyledPanel(
+        title = if (look == ProfileStyle.CLASSIC) "Select period to bunk today" else "Bunk periods today",
+        index = if (look == ProfileStyle.POSTER) "04" else null,
+        trailing = if (selectedValid.isNotEmpty() && summary != null) {
+            {
+                Text(
+                    text = "after ${formatPercentage(summary.percentage)}",
+                    color = statusColor,
+                    fontSize = 9.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    fontFamily = FontFamily.Monospace
+                )
+            }
+        } else null,
+        modifier = modifier.fillMaxWidth(),
+        look = look,
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(
-                text = "Select period to bunk today",
-                color = TrackerColors.TextPrimary,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Bold,
-                fontFamily = FontFamily.SansSerif,
-                textAlign = TextAlign.Center
-            )
-
-            Spacer(modifier = Modifier.height(12.dp))
-
             // Seven columns are only a wrapping threshold, not reserved space.
             // Every row lets its real periods share the full available width.
             Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -212,7 +213,7 @@ internal fun TodayPeriodBunkCard(
                 text = statusText,
                 color = statusColor,
                 fontSize = 11.sp,
-                fontFamily = FontFamily.SansSerif,
+                fontFamily = if (look == ProfileStyle.WALLET || look == ProfileStyle.POSTER) FontFamily.Monospace else FontFamily.SansSerif,
                 textAlign = TextAlign.Center,
                 maxLines = 2
             )
@@ -266,13 +267,24 @@ private fun PeriodChip(
         }
     }
 
-    val chipShape = RoundedCornerShape(lookSpecOf(LocalAppLook.current).chipRadius)
+    val look = LocalAppLook.current
+    val chipShape = RoundedCornerShape(lookSpecOf(look).chipRadius)
+    val isPoster = look == ProfileStyle.POSTER
+    val isHolo = look == ProfileStyle.HOLO
+    val chipBorderWidth = if (isPoster && selected) 1.5.dp else 1.dp
+    val finalBorderColor = when {
+        selected && isHolo -> TitaniumHighlight.copy(alpha = 0.7f)
+        selected -> TrackerColors.PrimaryWhite
+        isHolo && slot.selectable -> TitaniumBorderDark
+        isPoster && slot.selectable -> TrackerColors.HairlineBorderLight
+        else -> borderColor
+    }
     Box(
         modifier = modifier
             .height(if (showLabelSlot) 44.dp else 34.dp)
             .clip(chipShape)
             .background(background)
-            .border(1.dp, borderColor, chipShape)
+            .border(chipBorderWidth, finalBorderColor, chipShape)
             .then(if (clickable) Modifier.pressClickable(onClick = onClick) else Modifier)
             .semantics { contentDescription = description },
         contentAlignment = Alignment.Center

@@ -675,43 +675,19 @@ private fun RegisterDayCard(
     // Count periods (one letter each in the status string), not subjects.
     val present = entries.sumOf { e -> e.status.count { it.uppercaseChar() == 'P' } }
     val absent = entries.sumOf { e -> e.status.count { it.uppercaseChar() == 'A' } }
+    val look = LocalAppLook.current
 
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .lookCard(tier = LookSurfaceTier.STANDARD)
-            .padding(14.dp)
+    LookStyledPanel(
+        title = "$date  ·  ${weekdayLabel(date)}",
+        trailing = {
+            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                if (present > 0) CountPill(text = "$present P", color = TrackerColors.SafeEmerald, onInverted = look == ProfileStyle.LANYARD)
+                if (absent > 0) CountPill(text = "$absent A", color = TrackerColors.DangerRose, onInverted = look == ProfileStyle.LANYARD)
+            }
+        },
+        modifier = modifier.fillMaxWidth(),
+        look = look,
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = date,
-                    color = TrackerColors.TextPrimary,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold,
-                    fontFamily = FontFamily.Monospace
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = weekdayLabel(date),
-                    color = TrackerColors.TextMuted,
-                    fontSize = 9.sp,
-                    fontFamily = FontFamily.Monospace,
-                    letterSpacing = 1.sp
-                )
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (present > 0) CountPill(text = "$present P", color = TrackerColors.SafeEmerald)
-                if (absent > 0) CountPill(text = "$absent A", color = TrackerColors.DangerRose)
-            }
-        }
-
-        Spacer(modifier = Modifier.height(12.dp))
-
         FlowRow(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -725,17 +701,19 @@ private fun RegisterDayCard(
 }
 
 @Composable
-private fun CountPill(text: String, color: Color) {
+private fun CountPill(text: String, color: Color, onInverted: Boolean = false) {
+    val look = LocalAppLook.current
+    val shape = RoundedCornerShape(if (look == ProfileStyle.POSTER) 2.dp else 99.dp)
     Box(
         modifier = Modifier
-            .clip(CircleShape)
-            .background(color.copy(alpha = 0.14f))
-            .border(1.dp, color.copy(alpha = 0.40f), CircleShape)
+            .clip(shape)
+            .background(if (onInverted) TrackerColors.PureBlack.copy(alpha = 0.14f) else color.copy(alpha = 0.14f))
+            .border(1.dp, if (onInverted) TrackerColors.PureBlack.copy(alpha = 0.35f) else color.copy(alpha = 0.40f), shape)
             .padding(horizontal = 8.dp, vertical = 3.dp)
     ) {
         Text(
             text = text,
-            color = color,
+            color = if (onInverted) TrackerColors.PureBlack else color,
             fontSize = 9.sp,
             fontWeight = FontWeight.Bold,
             fontFamily = FontFamily.Monospace

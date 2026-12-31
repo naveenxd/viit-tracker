@@ -122,21 +122,25 @@ fun SettingsScreen(
                 .padding(top = 16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            val look = LocalAppLook.current
+            val fonts = rememberLookFonts(look)
+            val isPoster = look == ProfileStyle.POSTER
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "Settings",
+                    text = if (isPoster) "SETTINGS" else "Settings",
                     color = TrackerColors.TextPrimary,
-                    fontSize = 30.sp,
-                    fontWeight = FontWeight.Black,
-                    fontFamily = FontFamily.SansSerif,
-                    letterSpacing = (-0.8).sp
+                    fontSize = if (isPoster) 38.sp else 30.sp,
+                    lineHeight = if (isPoster) 38.sp else 32.sp,
+                    fontWeight = if (look == ProfileStyle.CLASSIC) FontWeight.Black else fonts.displayWeight,
+                    fontFamily = if (look == ProfileStyle.CLASSIC) FontFamily.SansSerif else fonts.display,
+                    letterSpacing = if (isPoster) 0.6.sp else (-0.8).sp
                 )
                 Spacer(modifier = Modifier.height(3.dp))
                 Text(
-                    text = "Tune the app to your routine",
+                    text = if (isPoster) "TUNE THE APP TO YOUR ROUTINE" else "Tune the app to your routine",
                     color = TrackerColors.TextMuted,
-                    fontSize = 12.sp,
-                    fontFamily = FontFamily.SansSerif
+                    fontSize = if (isPoster) 10.sp else 12.sp,
+                    fontFamily = if (isPoster || look == ProfileStyle.WALLET) FontFamily.Monospace else fonts.body
                 )
             }
 
@@ -598,19 +602,17 @@ private fun CaretDown(tint: Color, modifier: Modifier = Modifier) {
 
 @Composable
 private fun SettingsSection(title: String, content: @Composable () -> Unit) {
+    val look = LocalAppLook.current
     Column(modifier = Modifier.fillMaxWidth()) {
-        Text(
+        LookCardTitle(
             text = title,
-            color = TrackerColors.TextSecondary,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.SemiBold,
-            fontFamily = FontFamily.SansSerif,
-            modifier = Modifier.padding(start = 4.dp, bottom = 8.dp)
+            modifier = Modifier.padding(start = 4.dp, bottom = 8.dp),
+            look = look
         )
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .lookCard(tier = LookSurfaceTier.STANDARD)
+                .lookCard(tier = LookSurfaceTier.STANDARD, look = look)
         ) {
             content()
         }

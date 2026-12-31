@@ -109,18 +109,28 @@ private fun MarkButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val look = LocalAppLook.current
+    val spec = lookSpecOf(look)
+    val fonts = rememberLookFonts(look)
+    val isPoster = look == ProfileStyle.POSTER
     val marked = count > 0
-    val tint = if (marked) accent else TrackerColors.TextSecondary
+    val tint = if (marked) accent else if (isPoster) TrackerColors.TextPrimary else TrackerColors.TextSecondary
+    val shape = RoundedCornerShape(spec.insetRadius)
 
     Box(
         modifier = modifier
             .height(46.dp)
-            .clip(RoundedCornerShape(8.dp))
-            .background(TrackerColors.SurfaceDark)
-            .border(
-                1.dp,
-                if (marked) accent.copy(alpha = 0.35f) else TrackerColors.HairlineBorder,
-                RoundedCornerShape(8.dp)
+            .lookCard(tier = LookSurfaceTier.INSET, cornerOverride = spec.insetRadius, look = look)
+            .then(
+                if (marked) {
+                    Modifier.border(
+                        if (isPoster) 1.5.dp else 1.dp,
+                        accent.copy(alpha = 0.55f),
+                        shape
+                    )
+                } else {
+                    Modifier
+                }
             )
             .pressClickable { onClick() },
         contentAlignment = Alignment.Center
@@ -131,11 +141,17 @@ private fun MarkButton(
             Spacer(modifier = Modifier.width(8.dp))
 
             Text(
-                text = if (marked) "$label  ·  $count" else label,
+                text = when {
+                    isPoster && marked -> "${label.uppercase()} · $count"
+                    isPoster -> label.uppercase()
+                    marked -> "$label  ·  $count"
+                    else -> label
+                },
                 color = tint,
-                fontSize = 12.sp,
-                fontWeight = if (marked) FontWeight.Bold else FontWeight.Medium,
-                fontFamily = FontFamily.SansSerif,
+                fontSize = if (isPoster) 10.5.sp else 12.sp,
+                fontWeight = if (isPoster) FontWeight.Black else if (marked) FontWeight.Bold else FontWeight.Medium,
+                fontFamily = if (isPoster || look == ProfileStyle.WALLET) FontFamily.Monospace else fonts.body,
+                letterSpacing = if (isPoster) 0.6.sp else 0.sp,
                 maxLines = 1
             )
         }
