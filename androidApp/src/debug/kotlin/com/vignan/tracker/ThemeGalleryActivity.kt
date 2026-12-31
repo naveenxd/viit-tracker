@@ -4,16 +4,22 @@ import android.os.Build
 import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material3.Text
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -21,7 +27,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.fragment.app.FragmentActivity
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -154,6 +164,65 @@ class ThemeGalleryActivity : FragmentActivity() {
                                     onTabSelected = {},
                                     modifier = Modifier.align(Alignment.BottomCenter)
                                 )
+                            }
+                            "widgets" -> {
+                                val density = resources.displayMetrics.density
+                                val variant = when (theme) {
+                                    "light" -> WidgetThemeVariant.LIGHT
+                                    "amoled" -> WidgetThemeVariant.AMOLED
+                                    else -> WidgetThemeVariant.DARK
+                                }
+                                val layoutMode = WidgetLayout.fromId(intent?.getStringExtra("layout"))
+                                val statusMode = intent?.getStringExtra("status") ?: "safe"
+                                val compactFlag = intent?.getBooleanExtra("compact", false) ?: false
+                                val wDp = if (compactFlag) 240 else 336
+                                val hDp = 152
+                                val sampleWidgetData = buildSampleWidgetData(statusMode)
+                                val bgColor = if (variant == WidgetThemeVariant.LIGHT) Color(0xFFDDE1E8) else Color(0xFF141210)
+                                val labelColor = if (variant == WidgetThemeVariant.LIGHT) Color(0xFF1E222A) else Color(0xFFB4B0A8)
+                                val singleLook = intent?.getStringExtra("only_style")
+                                val looks = if (singleLook != null) listOf(ProfileStyle.fromId(singleLook)) else ProfileStyle.entries
+
+                                LazyColumn(
+                                    modifier = Modifier.fillMaxSize().background(bgColor).statusBarsPadding(),
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
+                                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                ) {
+                                    items(looks.size) { idx ->
+                                        val look = looks[idx]
+                                        val bmp = remember(look, variant, layoutMode, statusMode, compactFlag) {
+                                            WidgetLookRenderer.renderWidget(
+                                                context = this@ThemeGalleryActivity,
+                                                look = look,
+                                                theme = variant,
+                                                layout = layoutMode,
+                                                data = sampleWidgetData,
+                                                widthDp = wDp,
+                                                heightDp = hDp,
+                                                density = density,
+                                                maxDimensionPx = 960f,
+                                            )
+                                        }
+                                        Column(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                        ) {
+                                            Text(
+                                                text = "${look.id.uppercase()} · ${variant.name} · ${layoutMode.name} · ${if (compactFlag) "3x2" else "4x2"}",
+                                                color = labelColor,
+                                                fontSize = 10.sp,
+                                                modifier = Modifier.padding(bottom = 4.dp),
+                                            )
+                                            Image(
+                                                bitmap = bmp.asImageBitmap(),
+                                                contentDescription = look.id,
+                                                contentScale = ContentScale.FillWidth,
+                                                modifier = Modifier.width(if (compactFlag) 240.dp else 336.dp),
+                                            )
+                                        }
+                                    }
+                                }
                             }
                             "profile" -> {
                                 ProfileScreen(
@@ -340,3 +409,28 @@ private fun buildSampleRegister(): AttendanceRegisterResponse = AttendanceRegist
     ),
     latestDate = "31/12"
 )
+
+private fun buildSampleWidgetData(status: String): WidgetData {
+    val now = System.currentTimeMillis()
+    val (pct, att, held, skips, recover) = when (status) {
+        "warn" -> listOf(75.4, 302, 400, 2, 0)
+        "danger" -> listOf(70.6, 282, 400, 0, 71)
+        else -> listOf(82.5, 330, 400, 40, 0)
+    }
+    return WidgetData(
+        studentName = "NAVEEN KUMAR",
+        rollNumber = "23L31A05B2",
+        overallPercentage = pct as Double,
+        attended = att as Int,
+        conducted = held as Int,
+        targetPct = 75.0,
+        safeSkipPeriods = skips as Int,
+        classesNeededToRecover = recover as Int,
+        todayChips = listOf(
+            WidgetTodayChip("DSA", present = 2, absent = 0),
+            WidgetTodayChip("OS", present = 0, absent = 1),
+            WidgetTodayChip("DBMS", present = 1, absent = 0),
+        ),
+        fetchedAt = now,
+    )
+}
