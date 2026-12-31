@@ -26,9 +26,24 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
+
+private fun compactSubjectTag(raw: String): String {
+    val cleaned = raw.substringBefore(" - ")
+        .let { if (it.contains('-') && it.substringBefore('-').any(Char::isDigit)) it.substringAfter('-') else it }
+        .trim()
+        .uppercase()
+    if (cleaned.isEmpty()) return ""
+    val words = cleaned.split(Regex("\\s+")).filter { it.isNotBlank() }
+    return when {
+        cleaned.length <= 5 -> cleaned
+        words.size >= 2 -> words.mapNotNull { it.firstOrNull() }.joinToString("").take(5)
+        else -> cleaned.take(5)
+    }
+}
 
 /**
  * Today-only period picker: the fine-grained sibling of "mark leaves".
@@ -75,6 +90,15 @@ internal fun TodayPeriodBunkCard(
     val slots = remember(liveResponse, nowMillis, blocked, periodCountMode, customPeriodCount) {
         todayPeriodSlots(liveResponse, nowMillis, blocked, periodCountMode, customPeriodCount)
     }
+    val periodSubjects = remember(liveResponse, nowMillis) {
+        val dayIdx = java.util.Calendar.getInstance().apply { timeInMillis = nowMillis }
+            .get(java.util.Calendar.DAY_OF_WEEK) - 1
+        liveResponse?.attendance?.timetable
+            ?.let { timetableClassPeriodsByDay(it)[dayIdx].orEmpty() }
+            ?.associate { it.slotNumber to compactSubjectTag(it.subject) }
+            .orEmpty()
+    }
+    val showLabels = slots.any { !periodSubjects[it.number].isNullOrBlank() }
     val remaining = remember(liveResponse, nowMillis, periodCountMode, customPeriodCount) {
         todayRemainingPeriods(liveResponse, nowMillis, periodCountMode, customPeriodCount)
     }
@@ -171,6 +195,8 @@ internal fun TodayPeriodBunkCard(
                             val isSelected = slot.number in selected
                             PeriodChip(
                                 slot = slot,
+                                subjectTag = periodSubjects[slot.number],
+                                showLabelSlot = showLabels,
                                 selected = isSelected,
                                 onClick = { ProjectionMarks.togglePeriodToday(slot.number) },
                                 modifier = Modifier.weight(1f)
@@ -197,6 +223,8 @@ internal fun TodayPeriodBunkCard(
 @Composable
 private fun PeriodChip(
     slot: TodayPeriodSlot,
+    subjectTag: String?,
+    showLabelSlot: Boolean,
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
@@ -218,6 +246,11 @@ private fun PeriodChip(
         }
         else -> TrackerColors.TextMuted
     }
+    val tagColor = when {
+        selected -> TrackerColors.PureBlack.copy(alpha = 0.72f)
+        slot.selectable -> TrackerColors.TextMuted
+        else -> TrackerColors.TextSubtle
+    }
     val borderColor = if (selected) {
         TrackerColors.PrimaryWhite
     } else {
@@ -225,6 +258,7 @@ private fun PeriodChip(
     }
     val description = buildString {
         append("Period ${slot.number}")
+        if (!subjectTag.isNullOrBlank()) append(", $subjectTag")
         when {
             selected -> append(", selected to bunk")
             slot.selectable -> append(", available")
@@ -235,7 +269,7 @@ private fun PeriodChip(
     val chipShape = RoundedCornerShape(lookSpecOf(LocalAppLook.current).chipRadius)
     Box(
         modifier = modifier
-            .height(34.dp)
+            .height(if (showLabelSlot) 44.dp else 34.dp)
             .clip(chipShape)
             .background(background)
             .border(1.dp, borderColor, chipShape)
@@ -243,13 +277,27 @@ private fun PeriodChip(
             .semantics { contentDescription = description },
         contentAlignment = Alignment.Center
     ) {
-        Text(
-            text = "${slot.number}",
-            color = foreground,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Bold,
-            fontFamily = FontFamily.Monospace,
-            textAlign = TextAlign.Center
-        )
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                text = "${slot.number}",
+                color = foreground,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold,
+                fontFamily = FontFamily.Monospace,
+                textAlign = TextAlign.Center
+            )
+            if (showLabelSlot && !subjectTag.isNullOrBlank()) {
+                Text(
+                    text = subjectTag,
+                    color = tagColor,
+                    fontSize = 7.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    fontFamily = FontFamily.Monospace,
+                    maxLines = 1,
+                    overflow = TextOverflow.Clip,
+                    letterSpacing = 0.2.sp
+                )
+            }
+        }
     }
 }
