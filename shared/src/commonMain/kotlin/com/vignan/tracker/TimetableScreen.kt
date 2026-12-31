@@ -315,7 +315,7 @@ private fun PeriodRowCard(
                 Text(
                     text = name,
                     color = TrackerColors.TextPrimary,
-                    fontSize = 14.sp,
+                    fontSize = if (look == ProfileStyle.POSTER) 13.sp else 14.sp,
                     fontWeight = if (look == ProfileStyle.POSTER) FontWeight.Black else FontWeight.SemiBold,
                     fontFamily = rememberLookFonts(look).body,
                     maxLines = 1,
@@ -458,11 +458,12 @@ private fun RealTimeNowCard(
         headerTrailing = statusTime,
         look = look
     ) {
+        val showInlineMeta = look == ProfileStyle.CLASSIC
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
                 modifier = Modifier
                     .width(4.dp)
-                    .height(84.dp)
+                    .height(if (showInlineMeta) 84.dp else 54.dp)
                     .clip(CircleShape)
                     .background(statusColor)
             )
@@ -470,37 +471,40 @@ private fun RealTimeNowCard(
             Spacer(modifier = Modifier.width(12.dp))
 
             Column(modifier = Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    PulseDot(color = statusColor)
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = statusLabel,
-                        color = TrackerColors.TextMuted,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold,
-                        fontFamily = FontFamily.Monospace,
-                        letterSpacing = 1.2.sp
-                    )
+                if (showInlineMeta) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        PulseDot(color = statusColor)
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = statusLabel,
+                            color = TrackerColors.TextMuted,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            fontFamily = FontFamily.Monospace,
+                            letterSpacing = 1.2.sp
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(4.dp))
                 }
-
-                Spacer(modifier = Modifier.height(4.dp))
 
                 Text(
                     text = statusTitle,
                     color = TrackerColors.TextPrimary,
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold,
-                    fontFamily = FontFamily.SansSerif,
+                    fontSize = if (look == ProfileStyle.POSTER) 20.sp else 18.sp,
+                    fontWeight = if (look == ProfileStyle.CLASSIC) FontWeight.Bold else rememberLookFonts(look).displayWeight,
+                    fontFamily = if (look == ProfileStyle.CLASSIC) FontFamily.SansSerif else rememberLookFonts(look).display,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
 
-                Text(
-                    text = statusTime,
-                    color = TrackerColors.TextMuted,
-                    fontSize = 12.sp,
-                    fontFamily = FontFamily.Monospace
-                )
+                if (showInlineMeta) {
+                    Text(
+                        text = statusTime,
+                        color = TrackerColors.TextMuted,
+                        fontSize = 12.sp,
+                        fontFamily = FontFamily.Monospace
+                    )
+                }
 
                 if (facultyInfo != null) {
                     Spacer(modifier = Modifier.height(6.dp))

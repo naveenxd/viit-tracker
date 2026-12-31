@@ -95,7 +95,8 @@ internal object RegisterCache {
 @Composable
 fun RegisterScreen(
     onOpenSettings: () -> Unit = {},
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    previewRegister: AttendanceRegisterResponse? = null
 ) {
     val repository = remember { AttendanceRepository() }
     val scope = rememberCoroutineScope()
@@ -104,8 +105,8 @@ fun RegisterScreen(
     val view = remember(viewName) { RegisterView.entries.firstOrNull { it.name == viewName } ?: RegisterView.PARSED }
     // Seed from the cache so a revisit paints instantly instead of flashing the
     // skeleton while the network round-trip runs.
-    var register by remember { mutableStateOf(RegisterCache.cached) }
-    var isLoading by remember { mutableStateOf(RegisterCache.cached == null) }
+    var register by remember { mutableStateOf(previewRegister ?: RegisterCache.cached) }
+    var isLoading by remember { mutableStateOf(previewRegister == null && RegisterCache.cached == null) }
     var error by remember { mutableStateOf<String?>(null) }
     var showShare by remember { mutableStateOf(false) }
 
@@ -144,7 +145,7 @@ fun RegisterScreen(
         }
     }
 
-    LaunchedEffect(Unit) { load() }
+    LaunchedEffect(Unit) { if (previewRegister == null) load() }
 
     Column(modifier = modifier.fillMaxSize().appBackdrop()) {
         Column(
@@ -155,7 +156,11 @@ fun RegisterScreen(
         ) {
             ScreenHeader(
                 eyebrow = "REGISTER",
-                title = "Day-by-day history",
+                title = when (LocalAppLook.current) {
+                    ProfileStyle.CLASSIC -> "Day-by-day history"
+                    ProfileStyle.POSTER -> "History"
+                    else -> "Daily history"
+                },
                 subtitle = register?.latestDate
                     ?.takeIf { it.isNotBlank() }
                     ?.let { "latest entry  $it" }

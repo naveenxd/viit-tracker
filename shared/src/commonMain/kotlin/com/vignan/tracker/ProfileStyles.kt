@@ -390,11 +390,12 @@ internal fun CaptionLabel(text: String, color: Color = TrackerColors.TextMuted) 
     Text(
         text = text,
         color = color,
-        fontSize = 9.sp,
+        fontSize = 8.5.sp,
         fontWeight = FontWeight.SemiBold,
         fontFamily = Sans,
-        letterSpacing = 1.2.sp,
-        maxLines = 1
+        letterSpacing = 0.6.sp,
+        maxLines = 1,
+        softWrap = false
     )
 }
 
@@ -463,7 +464,7 @@ internal fun HeroStatusStrip(data: ProfileHeroData, modifier: Modifier = Modifie
         StripDivider()
 
         Column(
-            modifier = Modifier.weight(0.8f).padding(horizontal = 12.dp),
+            modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             CaptionLabel("BACKLOGS")
@@ -716,11 +717,12 @@ private fun ClassicStatCell(
         Text(
             text = label,
             color = TrackerColors.TextMuted,
-            fontSize = 8.5.sp,
+            fontSize = 8.sp,
             fontWeight = FontWeight.Bold,
             fontFamily = Mono,
-            letterSpacing = 1.sp,
-            maxLines = 1
+            letterSpacing = 0.4.sp,
+            maxLines = 1,
+            softWrap = false
         )
         Text(
             text = value,
