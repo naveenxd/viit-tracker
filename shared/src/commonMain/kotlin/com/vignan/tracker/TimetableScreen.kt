@@ -1,6 +1,8 @@
 package com.vignan.tracker
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -31,10 +33,13 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -81,7 +86,11 @@ fun TimetableScreen(
     val todayIdx = timeInfo.dayOfWeekIdx
     var selectedDay by rememberSaveable { mutableStateOf(todayIdx) }
     var showFacultyDialog by remember { mutableStateOf(false) }
-    val swipeThresholdPx = with(LocalDensity.current) { 52.dp.toPx() }
+    val density = LocalDensity.current
+    val swipeThresholdPx = with(density) { 56.dp.toPx() }
+    val maxDragVisualPx = with(density) { 36.dp.toPx() }
+    val dragOffsetX = remember { Animatable(0f) }
+    val scope = rememberCoroutineScope()
     var dragAccumulator by remember { mutableFloatStateOf(0f) }
 
     val profile = liveResponse?.profile
@@ -123,15 +132,21 @@ fun TimetableScreen(
             Spacer(modifier = Modifier.height(14.dp))
 
             // Each day renders only its real class runs, including slots beyond 7.
-            // Horizontal swipe steps smoothly to the previous/next weekday.
+            // Horizontal swipe follows the finger with gentle resistance and
+            // springs cleanly when crossing days or snapping back.
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .pointerInput(swipeThresholdPx) {
+                    .pointerInput(swipeThresholdPx, maxDragVisualPx) {
                         detectHorizontalDragGestures(
-                            onDragStart = { dragAccumulator = 0f },
+                            onDragStart = {
+                                dragAccumulator = 0f
+                            },
                             onHorizontalDrag = { _, dragAmount ->
                                 dragAccumulator += dragAmount
+                                val damped = (dragAccumulator * 0.34f)
+                                    .coerceIn(-maxDragVisualPx, maxDragVisualPx)
+                                scope.launch { dragOffsetX.snapTo(damped) }
                             },
                             onDragEnd = {
                                 when {
@@ -143,9 +158,33 @@ fun TimetableScreen(
                                     }
                                 }
                                 dragAccumulator = 0f
+                                scope.launch {
+                                    if (AppSettings.motionEnabled) {
+                                        dragOffsetX.animateTo(
+                                            0f,
+                                            spring(dampingRatio = 0.78f, stiffness = 420f)
+                                        )
+                                    } else {
+                                        dragOffsetX.snapTo(0f)
+                                    }
+                                }
                             },
-                            onDragCancel = { dragAccumulator = 0f }
+                            onDragCancel = {
+                                dragAccumulator = 0f
+                                scope.launch {
+                                    if (AppSettings.motionEnabled) {
+                                        dragOffsetX.animateTo(0f, motionSpring())
+                                    } else {
+                                        dragOffsetX.snapTo(0f)
+                                    }
+                                }
+                            }
                         )
+                    }
+                    .graphicsLayer {
+                        translationX = dragOffsetX.value
+                        val progress = (kotlin.math.abs(dragOffsetX.value) / maxDragVisualPx).coerceIn(0f, 1f)
+                        alpha = 1f - progress * 0.14f
                     }
             ) {
                 AnimatedContent(
