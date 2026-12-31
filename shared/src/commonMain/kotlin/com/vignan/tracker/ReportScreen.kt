@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -36,10 +38,13 @@ import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import kotlin.math.ceil
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -85,7 +90,10 @@ private val MONTH_OPTIONS: List<Pair<String, String>> = listOf(
  * per-month breakdown, semester-to-date, or an arbitrary from-to range.
  */
 @Composable
-fun ReportScreen(onOpenSettings: () -> Unit = {}) {
+fun ReportScreen(
+    onOpenSettings: () -> Unit = {},
+    refreshTrigger: Int = 0
+) {
     val repository = remember { AttendanceRepository() }
     val scope = rememberCoroutineScope()
 
@@ -97,14 +105,18 @@ fun ReportScreen(onOpenSettings: () -> Unit = {}) {
         (current downTo current - 4).map { it.toString() }
     }
 
-    var selectedMode by remember { mutableStateOf(ReportMode.PER_MONTH) }
-    var month by remember { mutableStateOf((now.get(java.util.Calendar.MONTH) + 1).toString().padStart(2, '0')) }
-    var year by remember { mutableStateOf(now.get(java.util.Calendar.YEAR).toString()) }
-    var fromDate by remember { mutableStateOf("") } // DD/MM/YYYY
-    var toDate by remember { mutableStateOf("") }   // DD/MM/YYYY
+    var selectedModeName by rememberSaveable { mutableStateOf(ReportMode.PER_MONTH.name) }
+    val selectedMode = remember(selectedModeName) {
+        ReportMode.entries.firstOrNull { it.name == selectedModeName } ?: ReportMode.PER_MONTH
+    }
+    var month by rememberSaveable { mutableStateOf((now.get(java.util.Calendar.MONTH) + 1).toString().padStart(2, '0')) }
+    var year by rememberSaveable { mutableStateOf(now.get(java.util.Calendar.YEAR).toString()) }
+    var fromDate by rememberSaveable { mutableStateOf("") } // DD/MM/YYYY
+    var toDate by rememberSaveable { mutableStateOf("") }   // DD/MM/YYYY
     var showFromPicker by remember { mutableStateOf(false) }
     var showToPicker by remember { mutableStateOf(false) }
-    var excludeOthers by remember { mutableStateOf(false) }
+    var excludeOthers by rememberSaveable { mutableStateOf(false) }
+    var selectedSubject by remember { mutableStateOf<ReportSubject?>(null) }
 
     var isReportLoading by remember { mutableStateOf(false) }
     var report by remember { mutableStateOf<AttendanceReportResponse?>(null) }
@@ -196,7 +208,7 @@ fun ReportScreen(onOpenSettings: () -> Unit = {}) {
 
     fun selectMode(mode: ReportMode) {
         if (mode == selectedMode) return
-        selectedMode = mode
+        selectedModeName = mode.name
         error = null
         when (mode) {
             // Till now needs no input, so load it straight away.
@@ -213,8 +225,17 @@ fun ReportScreen(onOpenSettings: () -> Unit = {}) {
         }
     }
 
-    // Initial load: the current month is preselected.
-    LaunchedEffect(Unit) { loadForMode() }
+    // Initial load: the current month (or restored selection) is loaded.
+    LaunchedEffect(Unit) {
+        if (selectedMode != ReportMode.FROM_TO || (fromDate.isNotBlank() && toDate.isNotBlank())) {
+            loadForMode()
+        }
+    }
+
+    // Parent pull-to-refresh bumps refreshTrigger.
+    LaunchedEffect(refreshTrigger) {
+        if (refreshTrigger > 0) loadForMode()
+    }
 
     // Currently selected range — also the header's live detail line.
     val pendingRange = when (selectedMode) {
@@ -413,7 +434,13 @@ fun ReportScreen(onOpenSettings: () -> Unit = {}) {
                 ReportState.EMPTY -> ReportEmptyCard(requestedRange)
                 ReportState.RESULT -> {
                     val snapshot = currentReport ?: lastReport
-                    if (snapshot != null) ReportResultCard(snapshot, requestedRange)
+                    if (snapshot != null) {
+                        ReportResultCard(
+                            report = snapshot,
+                            rangeLabel = requestedRange,
+                            onSubjectClick = { selectedSubject = it }
+                        )
+                    }
                 }
                 ReportState.IDLE -> Spacer(modifier = Modifier.height(0.dp))
             }
@@ -433,6 +460,15 @@ fun ReportScreen(onOpenSettings: () -> Unit = {}) {
             initialMillis = parseDdMmYyyyMillis(toDate),
             onDismiss = { showToPicker = false },
             onConfirm = { toDate = it }
+        )
+    }
+
+    // ── Subject drill-down sheet ─────────────────────────────────────────
+    selectedSubject?.let { subject ->
+        ReportSubjectDetailSheet(
+            subject = subject,
+            repository = repository,
+            onDismiss = { selectedSubject = null }
         )
     }
 }
@@ -777,10 +813,14 @@ private fun ReportProgressBar(fraction: Double, color: Color, height: Int = 6) {
 }
 
 @Composable
-private fun ReportResultCard(report: AttendanceReportResponse, rangeLabel: String) {
+private fun ReportResultCard(
+    report: AttendanceReportResponse,
+    rangeLabel: String,
+    onSubjectClick: (ReportSubject) -> Unit
+) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         ReportSummaryCard(report, rangeLabel)
-        ReportSubjectList(report)
+        ReportSubjectList(report, onSubjectClick = onSubjectClick)
     }
 }
 
@@ -901,7 +941,10 @@ private fun ReportStatusPill(percentage: Double) {
 }
 
 @Composable
-private fun ReportSubjectList(report: AttendanceReportResponse) {
+private fun ReportSubjectList(
+    report: AttendanceReportResponse,
+    onSubjectClick: (ReportSubject) -> Unit
+) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -936,6 +979,7 @@ private fun ReportSubjectList(report: AttendanceReportResponse) {
                 modifier = Modifier
                     .fillMaxWidth()
                     .staggeredAppear(index)
+                    .pressClickable(pressedScale = 0.99f) { onSubjectClick(subject) }
                     .padding(horizontal = 14.dp, vertical = 11.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -985,6 +1029,362 @@ private fun ReportSubjectList(report: AttendanceReportResponse) {
                 )
             }
         }
+    }
+}
+
+// ---------------------------------------------------------------- subject drill-down sheet
+
+private fun classesNeededForTarget(
+    attended: Int,
+    held: Int,
+    targetPct: Double = AppSettings.targetPct
+): Int {
+    val target = normalizeTargetPct(targetPct)
+    if (held <= 0 || attended * 100.0 / held >= target) return 0
+    if (target >= 100.0) return 0
+    val needed = ceil((target * held - 100.0 * attended) / (100.0 - target)).toInt()
+    return needed.coerceAtLeast(0)
+}
+
+private fun matchRegisterSubject(
+    subjectName: String,
+    register: AttendanceRegisterResponse
+): RegisterSubjectLog? {
+    val norm = subjectName.trim().uppercase()
+    val short = norm.split(" - ").first().trim()
+    return register.subjects.firstOrNull { log ->
+        val logNorm = log.subject.trim().uppercase()
+        val logShort = logNorm.split(" - ").first().trim()
+        logNorm == norm ||
+            (short.length >= 2 && logShort == short) ||
+            (norm.length >= 4 && (logNorm.contains(norm) || norm.contains(logNorm)))
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ReportSubjectDetailSheet(
+    subject: ReportSubject,
+    repository: AttendanceRepository,
+    onDismiss: () -> Unit
+) {
+    val target = normalizeTargetPct(AppSettings.targetPct)
+    val baseColor = statusColor(subject.percentage)
+    val skippable = skippablePeriods(subject.attended, subject.held, target)
+    val needed = classesNeededForTarget(subject.attended, subject.held, target)
+
+    // Mini interactive simulator: miss or attend next N classes
+    var simulateAttend by remember(subject.subject) { mutableStateOf(needed > 0) }
+    var simCount by remember(subject.subject) { mutableIntStateOf(if (needed > 0) 1 else 1) }
+
+    val simAttended = if (simulateAttend) subject.attended + simCount else subject.attended
+    val simHeld = subject.held + simCount
+    val simPct = if (simHeld > 0) simAttended * 100.0 / simHeld else 0.0
+    val simColor = statusColor(simPct)
+    val simDelta = simPct - subject.percentage
+
+    // Hydrate register history from in-memory cache or durable cache
+    var register by remember { mutableStateOf(RegisterCache.cached) }
+    LaunchedEffect(subject.subject) {
+        if (register == null) {
+            repository.getCachedRegister()?.let {
+                register = it
+                RegisterCache.cached = it
+            }
+        }
+    }
+    val history = remember(register, subject.subject) {
+        register?.let { reg ->
+            matchRegisterSubject(subject.subject, reg)
+                ?.log
+                ?.filter { it.held > 0 }
+                ?.reversed()
+                ?.take(18)
+        }.orEmpty()
+    }
+
+    TrackerSheet(onDismiss = onDismiss) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(start = 20.dp, end = 20.dp, bottom = 26.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            // Header
+            Column {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "SUBJECT BREAKDOWN",
+                        color = TrackerColors.TextMuted,
+                        fontSize = 8.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = FontFamily.Monospace,
+                        letterSpacing = 1.2.sp
+                    )
+                    ReportStatusPill(percentage = subject.percentage)
+                }
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = subject.subject,
+                    color = TrackerColors.TextPrimary,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold,
+                    fontFamily = FontFamily.SansSerif,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            // Current numbers + target buffer/recovery
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .lookCard(tier = LookSurfaceTier.INSET)
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.Bottom
+                ) {
+                    Text(
+                        text = "${formatPercentage(subject.percentage)}%",
+                        color = baseColor,
+                        fontSize = 28.sp,
+                        fontWeight = FontWeight.Black,
+                        fontFamily = FontFamily.Monospace
+                    )
+                    Column(horizontalAlignment = Alignment.End) {
+                        Text(
+                            text = "${subject.attended} / ${subject.held}",
+                            color = TrackerColors.TextPrimary,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
+                            fontFamily = FontFamily.Monospace
+                        )
+                        Text(
+                            text = "missed ${(subject.held - subject.attended).coerceAtLeast(0)}",
+                            color = TrackerColors.TextMuted,
+                            fontSize = 10.sp,
+                            fontFamily = FontFamily.Monospace
+                        )
+                    }
+                }
+                ReportProgressBar(fraction = subject.percentage / 100.0, color = baseColor, height = 5)
+                Text(
+                    text = when {
+                        subject.held <= 0 -> "No classes recorded yet."
+                        needed > 0 -> "Attend the next $needed consecutive class${if (needed == 1) "" else "es"} to reach ${target.toInt()}%."
+                        skippable > 0 -> "You can safely skip $skippable class${if (skippable == 1) "" else "es"} and stay at ≥ ${target.toInt()}%."
+                        else -> "Right on the ${target.toInt()}% line — missing the next class drops you below target."
+                    },
+                    color = if (needed > 0) TrackerColors.DangerRose else TrackerColors.TextSecondary,
+                    fontSize = 11.5.sp,
+                    fontFamily = FontFamily.SansSerif
+                )
+            }
+
+            // Mini simulator
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .lookCard(tier = LookSurfaceTier.INSET)
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(
+                    text = "WHAT IF I...",
+                    color = TrackerColors.TextMuted,
+                    fontSize = 8.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    fontFamily = FontFamily.Monospace,
+                    letterSpacing = 1.2.sp
+                )
+
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    SimToggleChip(
+                        label = "MISS NEXT",
+                        selected = !simulateAttend,
+                        accent = TrackerColors.DangerRose,
+                        onClick = { simulateAttend = false },
+                        modifier = Modifier.weight(1f)
+                    )
+                    SimToggleChip(
+                        label = "ATTEND NEXT",
+                        selected = simulateAttend,
+                        accent = TrackerColors.SafeEmerald,
+                        onClick = { simulateAttend = true },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    listOf(1, 2, 3, 5).forEach { count ->
+                        val active = simCount == count
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(32.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(if (active) TrackerColors.PrimaryWhite else TrackerColors.SurfaceDark)
+                                .border(
+                                    1.dp,
+                                    if (active) TrackerColors.PrimaryWhite else TrackerColors.HairlineBorder,
+                                    RoundedCornerShape(8.dp)
+                                )
+                                .pressClickable { simCount = count },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "+$count",
+                                color = if (active) TrackerColors.PureBlack else TrackerColors.TextSecondary,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                fontFamily = FontFamily.Monospace
+                            )
+                        }
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "$simAttended / $simHeld classes",
+                        color = TrackerColors.TextSecondary,
+                        fontSize = 11.sp,
+                        fontFamily = FontFamily.Monospace
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        val sign = if (simDelta >= 0) "+" else ""
+                        Text(
+                            text = "$sign${formatPercentage(simDelta)}%",
+                            color = if (simDelta >= 0) TrackerColors.SafeEmerald else TrackerColors.DangerRose,
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            fontFamily = FontFamily.Monospace
+                        )
+                        Text(
+                            text = "${formatPercentage(simPct)}%",
+                            color = simColor,
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.Black,
+                            fontFamily = FontFamily.Monospace
+                        )
+                    }
+                }
+            }
+
+            // Recent Register history
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .lookCard(tier = LookSurfaceTier.INSET)
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "RECENT HISTORY",
+                        color = TrackerColors.TextMuted,
+                        fontSize = 8.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = FontFamily.Monospace,
+                        letterSpacing = 1.2.sp
+                    )
+                    Text(
+                        text = if (history.isNotEmpty()) "${history.size} days" else "FROM REGISTER",
+                        color = TrackerColors.TextSubtle,
+                        fontSize = 8.5.sp,
+                        fontFamily = FontFamily.Monospace
+                    )
+                }
+
+                if (history.isEmpty()) {
+                    Text(
+                        text = "Open the Register tab once to cache day-by-day history for this subject.",
+                        color = TrackerColors.TextSubtle,
+                        fontSize = 11.sp,
+                        fontFamily = FontFamily.SansSerif
+                    )
+                } else {
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        history.forEach { day ->
+                            val token = day.status.trim().uppercase().replace(" ", "")
+                            val hasAbsent = token.contains('A')
+                            val accent = if (hasAbsent) TrackerColors.DangerRose else TrackerColors.SafeEmerald
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .background(accent.copy(alpha = 0.13f))
+                                    .border(1.dp, accent.copy(alpha = 0.42f), RoundedCornerShape(6.dp))
+                                    .padding(horizontal = 7.dp, vertical = 4.dp)
+                            ) {
+                                Text(
+                                    text = "${day.date} · $token",
+                                    color = accent,
+                                    fontSize = 9.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    fontFamily = FontFamily.Monospace
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SimToggleChip(
+    label: String,
+    selected: Boolean,
+    accent: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Box(
+        modifier = modifier
+            .height(34.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .background(if (selected) accent.copy(alpha = 0.16f) else TrackerColors.SurfaceDark)
+            .border(
+                1.dp,
+                if (selected) accent.copy(alpha = 0.6f) else TrackerColors.HairlineBorder,
+                RoundedCornerShape(8.dp)
+            )
+            .pressClickable { onClick() },
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = label,
+            color = if (selected) accent else TrackerColors.TextMuted,
+            fontSize = 9.5.sp,
+            fontWeight = FontWeight.Bold,
+            fontFamily = FontFamily.Monospace,
+            letterSpacing = 0.6.sp
+        )
     }
 }
 
