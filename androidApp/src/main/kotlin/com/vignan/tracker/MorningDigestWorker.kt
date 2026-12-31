@@ -51,16 +51,17 @@ class MorningDigestWorker(appContext: Context, params: WorkerParameters) :
 
         val summary = todaySummary(response) ?: return@withContext Result.success()
         val pct = response.profile.aggregate.percentage
-        val target = normalizeTargetPct(response.intelligence.targetPct)
+        val target = normalizeTargetPct(store.getTargetPct() ?: DEFAULT_TARGET_PCT)
         val attendance = "Attendance ${formatPercentage(pct)}%" +
             if (pct < target) " · below ${target.toInt()}% target" else ""
 
         val today = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
         val prefs = applicationContext.getSharedPreferences("viit_alerts", Context.MODE_PRIVATE)
         if (prefs.getString("digest_day", "") == today) return@withContext Result.success()
-        prefs.edit().putString("digest_day", today).apply()
 
-        notifyDigest(applicationContext, "$summary · $attendance")
+        if (notifyDigest(applicationContext, "$summary · $attendance")) {
+            prefs.edit().putString("digest_day", today).apply()
+        }
         Result.success()
     }
 
@@ -78,7 +79,9 @@ class MorningDigestWorker(appContext: Context, params: WorkerParameters) :
 
         val subjects = periods.map { it.subject.substringAfter('-').trim().ifBlank { it.subject } }
             .distinct()
-        val firstTime = periods.first().time.takeIf { it.isNotBlank() }
+        val firstTime = periods.first().time.takeIf { it.isNotBlank() }?.let { raw ->
+            formatFirstStartTime(raw, AppSettings.use24HourClock)
+        }
         val subjectText = subjects.take(3).joinToString(", ") +
             if (subjects.size > 3) " +${subjects.size - 3}" else ""
         return buildString {
@@ -93,7 +96,25 @@ class MorningDigestWorker(appContext: Context, params: WorkerParameters) :
         }
     }
 
-    private fun notifyDigest(context: Context, text: String) {
+    private fun formatFirstStartTime(raw: String, use24Hour: Boolean): String {
+        val match = Regex("""(\d{1,2})[.:](\d{2})(?:\s*([AaPp])\.?\s*[Mm]\.?)?""").find(raw)
+            ?: return raw
+        val hour = match.groupValues[1].toIntOrNull() ?: return raw
+        val minute = match.groupValues[2].toIntOrNull() ?: return raw
+        if (minute !in 0..59) return raw
+        val minutesOfDay = when (match.groupValues[3].uppercase(Locale.US)) {
+            "A" -> if (hour in 1..12) (hour % 12) * 60 + minute else return raw
+            "P" -> if (hour in 1..12) ((hour % 12) + 12) * 60 + minute else return raw
+            else -> when (hour) {
+                in 1..7 -> (hour + 12) * 60 + minute
+                in 0..23 -> hour * 60 + minute
+                else -> return raw
+            }
+        }
+        return formatClockTime(minutesOfDay, use24Hour)
+    }
+
+    private fun notifyDigest(context: Context, text: String): Boolean {
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             manager.createNotificationChannel(
@@ -112,14 +133,14 @@ class MorningDigestWorker(appContext: Context, params: WorkerParameters) :
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.ic_dialog_info)
+            .setSmallIcon(R.drawable.ic_icon_notebook_mono)
             .setContentTitle("Today at VIIT")
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setContentIntent(pending)
             .setAutoCancel(true)
             .build()
-        runCatching { manager.notify(NOTIFICATION_ID, notification) }
+        return runCatching { manager.notify(NOTIFICATION_ID, notification) }.isSuccess
     }
 
     companion object {
