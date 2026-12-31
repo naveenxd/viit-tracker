@@ -28,19 +28,27 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -83,6 +91,7 @@ internal object RegisterCache {
  * LazyColumn) so both views compose only what is on screen and switching never
  * spikes on a full-matrix rebuild.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RegisterScreen(
     onOpenSettings: () -> Unit = {},
@@ -91,13 +100,19 @@ fun RegisterScreen(
     val repository = remember { AttendanceRepository() }
     val scope = rememberCoroutineScope()
 
-    var view by remember { mutableStateOf(RegisterView.PARSED) }
+    var viewName by rememberSaveable { mutableStateOf(RegisterView.PARSED.name) }
+    val view = remember(viewName) { RegisterView.entries.firstOrNull { it.name == viewName } ?: RegisterView.PARSED }
     // Seed from the cache so a revisit paints instantly instead of flashing the
     // skeleton while the network round-trip runs.
     var register by remember { mutableStateOf(RegisterCache.cached) }
     var isLoading by remember { mutableStateOf(RegisterCache.cached == null) }
     var error by remember { mutableStateOf<String?>(null) }
     var showShare by remember { mutableStateOf(false) }
+
+    var searchQuery by rememberSaveable { mutableStateOf("") }
+    var absentOnly by rememberSaveable { mutableStateOf(false) }
+    var selectedSubject by rememberSaveable { mutableStateOf("") }
+    var selectedMonth by rememberSaveable { mutableStateOf("") }
 
     fun load() {
         isLoading = true
@@ -153,7 +168,7 @@ fun RegisterScreen(
                     RegisterReloadChip(isLoading = isLoading, onReload = { load() })
                 }
             )
-            RegisterViewSelector(selected = view, onSelect = { view = it })
+            RegisterViewSelector(selected = view, onSelect = { viewName = it.name })
             if (showShare && register != null) {
                 ShareSheet(
                     title = if (view == RegisterView.PARSED) "Register" else "Register matrix",
@@ -176,7 +191,20 @@ fun RegisterScreen(
         // Measured against the full screen instead (plain fillMaxSize Column
         // child), their bottoms sit below the fold and the matrix could not
         // scroll the hidden rows into view.
-        Box(
+        val pullState = rememberPullToRefreshState()
+        PullToRefreshBox(
+            isRefreshing = isLoading && register != null,
+            onRefresh = { if (!isLoading) load() },
+            state = pullState,
+            indicator = {
+                PullToRefreshDefaults.Indicator(
+                    state = pullState,
+                    isRefreshing = isLoading && register != null,
+                    containerColor = TrackerColors.SurfaceElevated,
+                    color = TrackerColors.PrimaryWhite,
+                    modifier = Modifier.align(Alignment.TopCenter)
+                )
+            },
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
@@ -207,7 +235,23 @@ fun RegisterScreen(
                     RegisterState.LOADING -> RegisterSkeleton()
                     RegisterState.ERROR -> RegisterErrorCard(error ?: "", onRetry = { load() })
                     RegisterState.EMPTY -> RegisterEmptyCard()
-                    RegisterState.PARSED -> RegisterParsedView(register!!)
+                    RegisterState.PARSED -> RegisterParsedView(
+                        register = register!!,
+                        searchQuery = searchQuery,
+                        onSearchQueryChange = { searchQuery = it },
+                        absentOnly = absentOnly,
+                        onToggleAbsentOnly = { absentOnly = !absentOnly },
+                        selectedSubject = selectedSubject,
+                        onSelectSubject = { selectedSubject = if (selectedSubject == it) "" else it },
+                        selectedMonth = selectedMonth,
+                        onSelectMonth = { selectedMonth = if (selectedMonth == it) "" else it },
+                        onClearFilters = {
+                            searchQuery = ""
+                            absentOnly = false
+                            selectedSubject = ""
+                            selectedMonth = ""
+                        }
+                    )
                     RegisterState.RAW -> RegisterRawView(register!!)
                 }
             }
@@ -298,20 +342,323 @@ private fun registerByDate(register: AttendanceRegisterResponse): List<Pair<Stri
         .let { byDate -> register.datesTracked.reversed().mapNotNull { d -> byDate[d]?.let { d to it } } }
 
 @Composable
-private fun RegisterParsedView(register: AttendanceRegisterResponse) {
-    val days = remember(register) { registerByDate(register) }
+private fun RegisterParsedView(
+    register: AttendanceRegisterResponse,
+    searchQuery: String,
+    onSearchQueryChange: (String) -> Unit,
+    absentOnly: Boolean,
+    onToggleAbsentOnly: () -> Unit,
+    selectedSubject: String,
+    onSelectSubject: (String) -> Unit,
+    selectedMonth: String,
+    onSelectMonth: (String) -> Unit,
+    onClearFilters: () -> Unit
+) {
+    val allDays = remember(register) { registerByDate(register) }
+    val monthOptions = remember(allDays) {
+        allDays.mapNotNull { (date, _) -> dateMonthKey(date) }
+            .distinct()
+    }
+    val subjectOptions = remember(register) {
+        register.subjects.map { it.subject }
+            .filter { it.isNotBlank() }
+            .distinct()
+    }
+    val normalizedQuery = searchQuery.trim().lowercase()
+    val hasActiveFilter = normalizedQuery.isNotEmpty() || absentOnly ||
+        selectedSubject.isNotEmpty() || selectedMonth.isNotEmpty()
+
+    val filteredDays = remember(allDays, normalizedQuery, absentOnly, selectedSubject, selectedMonth) {
+        allDays.mapNotNull { (date, entries) ->
+            if (selectedMonth.isNotEmpty() && dateMonthKey(date) != selectedMonth) return@mapNotNull null
+
+            val dateMatches = normalizedQuery.isNotEmpty() &&
+                (date.lowercase().contains(normalizedQuery) ||
+                    weekdayLabel(date).lowercase().contains(normalizedQuery))
+
+            val matchingEntries = entries.filter { entry ->
+                val subjectMatch = selectedSubject.isEmpty() || entry.subject == selectedSubject
+                val absentMatch = !absentOnly || entry.status.uppercase().contains('A')
+                val queryMatch = normalizedQuery.isEmpty() || dateMatches ||
+                    entry.subject.lowercase().contains(normalizedQuery) ||
+                    registerShortName(entry.subject).lowercase().contains(normalizedQuery)
+                subjectMatch && absentMatch && queryMatch
+            }
+
+            if (matchingEntries.isEmpty()) null else date to matchingEntries
+        }
+    }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+        contentPadding = PaddingValues(
+            start = 16.dp,
+            end = 16.dp,
+            bottom = 96.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
         ),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        itemsIndexed(days, key = { _, day -> day.first }) { index, (date, entries) ->
-            RegisterDayCard(
-                date = date,
-                entries = entries,
-                modifier = Modifier.staggeredAppear(index)
+        item(key = "register-filters") {
+            RegisterFilterBar(
+                searchQuery = searchQuery,
+                onSearchQueryChange = onSearchQueryChange,
+                absentOnly = absentOnly,
+                onToggleAbsentOnly = onToggleAbsentOnly,
+                months = monthOptions,
+                selectedMonth = selectedMonth,
+                onSelectMonth = onSelectMonth,
+                subjects = subjectOptions,
+                selectedSubject = selectedSubject,
+                onSelectSubject = onSelectSubject,
+                hasActiveFilter = hasActiveFilter,
+                resultCount = filteredDays.size,
+                totalCount = allDays.size,
+                onClearFilters = onClearFilters
+            )
+        }
+
+        if (filteredDays.isEmpty()) {
+            item(key = "register-filter-empty") {
+                RegisterFilterEmptyCard(onClearFilters = onClearFilters)
+            }
+        } else {
+            itemsIndexed(filteredDays, key = { _, day -> day.first }) { index, (date, entries) ->
+                RegisterDayCard(
+                    date = date,
+                    entries = entries,
+                    modifier = Modifier.staggeredAppear(index)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun RegisterFilterBar(
+    searchQuery: String,
+    onSearchQueryChange: (String) -> Unit,
+    absentOnly: Boolean,
+    onToggleAbsentOnly: () -> Unit,
+    months: List<String>,
+    selectedMonth: String,
+    onSelectMonth: (String) -> Unit,
+    subjects: List<String>,
+    selectedSubject: String,
+    onSelectSubject: (String) -> Unit,
+    hasActiveFilter: Boolean,
+    resultCount: Int,
+    totalCount: Int,
+    onClearFilters: () -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        // Search box
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(40.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(TrackerColors.SurfaceInput)
+                .border(
+                    1.dp,
+                    if (searchQuery.isNotEmpty()) TrackerColors.BorderFocused else TrackerColors.HairlineBorder,
+                    RoundedCornerShape(10.dp)
+                )
+                .padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                if (searchQuery.isEmpty()) {
+                    Text(
+                        text = "Search subject, date, or day…",
+                        color = TrackerColors.TextSubtle,
+                        fontSize = 11.sp,
+                        fontFamily = FontFamily.Monospace,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                BasicTextField(
+                    value = searchQuery,
+                    onValueChange = onSearchQueryChange,
+                    singleLine = true,
+                    textStyle = TextStyle(
+                        color = TrackerColors.TextPrimary,
+                        fontSize = 11.5.sp,
+                        fontFamily = FontFamily.Monospace
+                    ),
+                    cursorBrush = SolidColor(TrackerColors.PrimaryWhite),
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+            if (searchQuery.isNotEmpty()) {
+                Spacer(modifier = Modifier.width(6.dp))
+                Box(
+                    modifier = Modifier
+                        .size(22.dp)
+                        .clip(CircleShape)
+                        .background(TrackerColors.SurfaceElevated)
+                        .pressClickable { onSearchQueryChange("") },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "×",
+                        color = TrackerColors.TextSecondary,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+        }
+
+        // Absent-only + month jump + subject chips in one smooth horizontal strip
+        LazyRow(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            item(key = "chip-absent") {
+                FilterChipPill(
+                    label = "ABSENT ONLY",
+                    selected = absentOnly,
+                    accentColor = TrackerColors.DangerRose,
+                    onClick = onToggleAbsentOnly
+                )
+            }
+
+            if (months.size > 1) {
+                items(months, key = { "month-$it" }) { mm ->
+                    FilterChipPill(
+                        label = shortMonthLabel(mm),
+                        selected = selectedMonth == mm,
+                        accentColor = TrackerColors.PrimaryWhite,
+                        onClick = { onSelectMonth(mm) }
+                    )
+                }
+            }
+
+            items(subjects, key = { "sub-$it" }) { subject ->
+                FilterChipPill(
+                    label = registerShortName(subject),
+                    selected = selectedSubject == subject,
+                    accentColor = TrackerColors.SafeEmerald,
+                    onClick = { onSelectSubject(subject) }
+                )
+            }
+        }
+
+        if (hasActiveFilter) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "$resultCount of $totalCount days",
+                    color = TrackerColors.TextMuted,
+                    fontSize = 9.5.sp,
+                    fontFamily = FontFamily.Monospace
+                )
+                Text(
+                    text = "CLEAR FILTERS",
+                    color = TrackerColors.TextSecondary,
+                    fontSize = 9.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    fontFamily = FontFamily.Monospace,
+                    letterSpacing = 0.6.sp,
+                    modifier = Modifier.pressClickable { onClearFilters() }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun FilterChipPill(
+    label: String,
+    selected: Boolean,
+    accentColor: Color,
+    onClick: () -> Unit
+) {
+    val isPrimaryAccent = accentColor == TrackerColors.PrimaryWhite
+    val bg = when {
+        selected && isPrimaryAccent -> TrackerColors.PrimaryWhite
+        selected -> accentColor.copy(alpha = 0.16f)
+        else -> TrackerColors.SurfaceDark
+    }
+    val fg = when {
+        selected && isPrimaryAccent -> TrackerColors.PureBlack
+        selected -> accentColor
+        else -> TrackerColors.TextMuted
+    }
+    val borderColor = when {
+        selected && isPrimaryAccent -> TrackerColors.PrimaryWhite
+        selected -> accentColor.copy(alpha = 0.55f)
+        else -> TrackerColors.HairlineBorder
+    }
+
+    Box(
+        modifier = Modifier
+            .height(28.dp)
+            .clip(CircleShape)
+            .background(bg)
+            .border(1.dp, borderColor, CircleShape)
+            .pressClickable { onClick() }
+            .padding(horizontal = 10.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = label,
+            color = fg,
+            fontSize = 9.sp,
+            fontWeight = FontWeight.Bold,
+            fontFamily = FontFamily.Monospace,
+            letterSpacing = 0.5.sp,
+            maxLines = 1,
+            softWrap = false
+        )
+    }
+}
+
+@Composable
+private fun RegisterFilterEmptyCard(onClearFilters: () -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .lookCard(tier = LookSurfaceTier.STANDARD)
+            .padding(horizontal = 20.dp, vertical = 28.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(
+            text = "NO MATCHES",
+            color = TrackerColors.TextMuted,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Bold,
+            fontFamily = FontFamily.Monospace,
+            letterSpacing = 1.sp
+        )
+        Spacer(modifier = Modifier.height(6.dp))
+        Text(
+            text = "Try a different subject, month, or search term.",
+            color = TrackerColors.TextSubtle,
+            fontSize = 11.sp,
+            fontFamily = FontFamily.SansSerif,
+            textAlign = TextAlign.Center
+        )
+        Spacer(modifier = Modifier.height(14.dp))
+        Box(
+            modifier = Modifier
+                .clip(RoundedCornerShape(8.dp))
+                .background(TrackerColors.SurfaceElevated)
+                .border(1.dp, TrackerColors.HairlineBorderLight, RoundedCornerShape(8.dp))
+                .pressClickable { onClearFilters() }
+                .padding(horizontal = 14.dp, vertical = 8.dp)
+        ) {
+            Text(
+                text = "CLEAR FILTERS",
+                color = TrackerColors.TextPrimary,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Bold,
+                fontFamily = FontFamily.Monospace,
+                letterSpacing = 0.6.sp
             )
         }
     }
@@ -929,6 +1276,31 @@ private fun RegisterEmptyCard() {
 /** "DL & CO - Something long" → "DL & CO"; the short code the portal prints first. */
 private fun registerShortName(raw: String): String =
     raw.split(" - ").first().trim().uppercase().ifBlank { "SUBJECT" }
+
+/** "05/08" -> "08"; null when header isn't a DD/MM date. */
+private fun dateMonthKey(date: String): String? {
+    val parts = date.trim().split("/")
+    if (parts.size < 2) return null
+    val mm = parts[1].trim().toIntOrNull() ?: return null
+    if (mm !in 1..12) return null
+    return mm.toString().padStart(2, '0')
+}
+
+private fun shortMonthLabel(mm: String): String = when (mm) {
+    "01" -> "JAN"
+    "02" -> "FEB"
+    "03" -> "MAR"
+    "04" -> "APR"
+    "05" -> "MAY"
+    "06" -> "JUN"
+    "07" -> "JUL"
+    "08" -> "AUG"
+    "09" -> "SEP"
+    "10" -> "OCT"
+    "11" -> "NOV"
+    "12" -> "DEC"
+    else -> mm
+}
 
 /** "05/08" → "WED"; blank when the header is not a bare DD/MM date. */
 private fun weekdayLabel(date: String): String {
