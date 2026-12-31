@@ -54,8 +54,14 @@ import androidx.compose.ui.unit.sp
  */
 internal val LocalAppLook = staticCompositionLocalOf { ProfileStyle.CLASSIC }
 
-private val HoloTeal = Color(0xFF5EEAD4)
-private val HoloSilver = Color(0xFFCBD2DC)
+/**
+ * Shared brushed-titanium highlight tokens for the Holo look.
+ * Centralized here so no screen invents its own hex literal.
+ */
+internal val TitaniumSilver = Color(0xFFCBD5E1)
+internal val TitaniumHighlight = Color(0xFFE2E8F0)
+internal val TitaniumBorderDark = Color(0xFF3A4454)
+internal val TitaniumBorderLight = Color(0xFFBAC3D0)
 
 enum class LookSurfaceTier {
     STANDARD,
@@ -67,75 +73,141 @@ enum class LookSurfaceTier {
 internal data class LookSpec(
     val cardRadius: Dp,
     val insetRadius: Dp,
+    val chipRadius: Dp,
     val pillShape: Shape,
+    /** Always pill-family floating dock (>= 18.dp) across every style. */
     val navDockRadius: Dp,
     val navPillShape: Shape,
+    val navPillInverted: Boolean,
     val headerButtonShape: Shape,
+    val cardBorderWidth: Dp,
+    val displayFont: FontFamily,
+    val displayWeight: FontWeight,
+    val displayTracking: Float,
+    val heroNumberFont: FontFamily,
+    val heroNumberWeight: FontWeight,
     val isSharpEditorial: Boolean,
 )
 
 internal fun lookSpecOf(look: ProfileStyle): LookSpec = when (look) {
     ProfileStyle.CLASSIC -> LookSpec(
-        cardRadius = 14.dp,
-        insetRadius = 10.dp,
+        cardRadius = 10.dp,
+        insetRadius = 6.dp,
+        chipRadius = 6.dp,
         pillShape = CircleShape,
         navDockRadius = 26.dp,
         navPillShape = CircleShape,
+        navPillInverted = false,
         headerButtonShape = CircleShape,
+        cardBorderWidth = 1.dp,
+        displayFont = FontFamily.Serif,
+        displayWeight = FontWeight.Normal,
+        displayTracking = -0.3f,
+        heroNumberFont = FontFamily.Serif,
+        heroNumberWeight = FontWeight.Normal,
         isSharpEditorial = false,
     )
     ProfileStyle.COVER -> LookSpec(
         cardRadius = 22.dp,
         insetRadius = 14.dp,
+        chipRadius = 10.dp,
         pillShape = CircleShape,
         navDockRadius = 26.dp,
         navPillShape = CircleShape,
+        navPillInverted = false,
         headerButtonShape = CircleShape,
+        cardBorderWidth = 1.dp,
+        displayFont = FontFamily.SansSerif,
+        displayWeight = FontWeight.Bold,
+        displayTracking = -0.5f,
+        heroNumberFont = FontFamily.SansSerif,
+        heroNumberWeight = FontWeight.Bold,
         isSharpEditorial = false,
     )
     ProfileStyle.LANYARD -> LookSpec(
-        cardRadius = 24.dp,
-        insetRadius = 14.dp,
+        cardRadius = 16.dp,
+        insetRadius = 10.dp,
+        chipRadius = 8.dp,
         pillShape = RoundedCornerShape(10.dp),
-        navDockRadius = 24.dp,
-        navPillShape = RoundedCornerShape(20.dp),
-        headerButtonShape = RoundedCornerShape(12.dp),
+        navDockRadius = 22.dp,
+        navPillShape = RoundedCornerShape(17.dp),
+        navPillInverted = true,
+        headerButtonShape = RoundedCornerShape(11.dp),
+        cardBorderWidth = 1.dp,
+        displayFont = FontFamily.SansSerif,
+        displayWeight = FontWeight.ExtraBold,
+        displayTracking = -0.2f,
+        heroNumberFont = FontFamily.SansSerif,
+        heroNumberWeight = FontWeight.Black,
         isSharpEditorial = false,
     )
     ProfileStyle.FLIP -> LookSpec(
         cardRadius = 16.dp,
         insetRadius = 10.dp,
-        pillShape = RoundedCornerShape(8.dp),
-        navDockRadius = 16.dp,
-        navPillShape = RoundedCornerShape(12.dp),
+        chipRadius = 8.dp,
+        pillShape = RoundedCornerShape(10.dp),
+        navDockRadius = 18.dp,
+        navPillShape = RoundedCornerShape(13.dp),
+        navPillInverted = false,
         headerButtonShape = RoundedCornerShape(10.dp),
+        cardBorderWidth = 1.dp,
+        displayFont = FontFamily.SansSerif,
+        displayWeight = FontWeight.Bold,
+        displayTracking = -0.3f,
+        heroNumberFont = FontFamily.Monospace,
+        heroNumberWeight = FontWeight.Bold,
         isSharpEditorial = false,
     )
     ProfileStyle.WALLET -> LookSpec(
-        cardRadius = 20.dp,
-        insetRadius = 10.dp,
+        cardRadius = 18.dp,
+        insetRadius = 8.dp,
+        chipRadius = 6.dp,
         pillShape = RoundedCornerShape(8.dp),
         navDockRadius = 20.dp,
-        navPillShape = RoundedCornerShape(16.dp),
+        navPillShape = RoundedCornerShape(15.dp),
+        navPillInverted = true,
         headerButtonShape = RoundedCornerShape(10.dp),
+        cardBorderWidth = 1.dp,
+        displayFont = FontFamily.SansSerif,
+        displayWeight = FontWeight.Bold,
+        displayTracking = -0.2f,
+        heroNumberFont = FontFamily.Monospace,
+        heroNumberWeight = FontWeight.Black,
         isSharpEditorial = false,
     )
     ProfileStyle.HOLO -> LookSpec(
         cardRadius = 20.dp,
         insetRadius = 12.dp,
-        pillShape = RoundedCornerShape(10.dp),
-        navDockRadius = 22.dp,
-        navPillShape = RoundedCornerShape(18.dp),
-        headerButtonShape = RoundedCornerShape(12.dp),
+        chipRadius = 10.dp,
+        pillShape = CircleShape,
+        navDockRadius = 26.dp,
+        navPillShape = CircleShape,
+        navPillInverted = false,
+        headerButtonShape = CircleShape,
+        cardBorderWidth = 1.dp,
+        displayFont = FontFamily.SansSerif,
+        displayWeight = FontWeight.Bold,
+        displayTracking = -0.4f,
+        heroNumberFont = FontFamily.SansSerif,
+        heroNumberWeight = FontWeight.Bold,
         isSharpEditorial = false,
     )
     ProfileStyle.POSTER -> LookSpec(
         cardRadius = 4.dp,
         insetRadius = 2.dp,
+        chipRadius = 2.dp,
         pillShape = RoundedCornerShape(3.dp),
-        navDockRadius = 6.dp,
-        navPillShape = RoundedCornerShape(2.dp),
+        // Bottom nav remains strictly a floating pill capsule across every look.
+        navDockRadius = 26.dp,
+        navPillShape = CircleShape,
+        navPillInverted = true,
         headerButtonShape = RoundedCornerShape(4.dp),
+        cardBorderWidth = 1.5.dp,
+        displayFont = FontFamily.SansSerif,
+        displayWeight = FontWeight.Black,
+        displayTracking = 0.6f,
+        heroNumberFont = FontFamily.SansSerif,
+        heroNumberWeight = FontWeight.Black,
         isSharpEditorial = true,
     )
 }
@@ -223,37 +295,72 @@ internal fun Modifier.appBackdrop(look: ProfileStyle = LocalAppLook.current): Mo
     val isLight = TrackerColors.isLight
     val page = clipToBounds()
     return when (look) {
-        ProfileStyle.CLASSIC -> this
-        ProfileStyle.COVER -> page.diagonalHatch(line, 18.dp)
-        ProfileStyle.LANYARD -> page.diagonalHatch(line.copy(alpha = 0.5f), 7.dp)
-        ProfileStyle.FLIP -> page.drawBehind {
-            val center = Offset(size.width, 0f)
-            var r = 40.dp.toPx()
-            while (r < size.height) {
-                drawCircle(line, r, center, style = Stroke(2f))
-                r += 28.dp.toPx()
+        ProfileStyle.CLASSIC -> page.drawBehind {
+            // Subtle warm editorial column guides.
+            val step = 48.dp.toPx()
+            var x = step
+            while (x < size.width) {
+                drawLine(line.copy(alpha = 0.35f), Offset(x, 0f), Offset(x, size.height), strokeWidth = 1f)
+                x += step
             }
         }
-        ProfileStyle.WALLET -> page.drawBehind {
+        ProfileStyle.COVER -> page.drawWithCache {
+            val glowAlpha = if (isLight) 0.03f else 0.05f
+            val brush = Brush.verticalGradient(
+                listOf(ink.copy(alpha = glowAlpha), Color.Transparent),
+                startY = 0f,
+                endY = size.height * 0.38f,
+            )
+            onDrawBehind { drawRect(brush) }
+        }
+        ProfileStyle.LANYARD -> page.drawBehind {
             val step = 18.dp.toPx()
-            val dot = 1.2.dp.toPx()
+            val dot = 1.1.dp.toPx()
             var y = step / 2
             while (y < size.height) {
                 var x = step / 2
                 while (x < size.width) {
-                    drawCircle(ink.copy(alpha = 0.08f), dot, Offset(x, y))
+                    drawCircle(line.copy(alpha = 0.7f), dot, Offset(x, y))
+                    x += step
+                }
+                y += step
+            }
+        }
+        ProfileStyle.FLIP -> page.drawBehind {
+            // Precision matte graph-paper grid.
+            val step = 28.dp.toPx()
+            val grid = line.copy(alpha = if (isLight) 0.45f else 0.35f)
+            var x = step
+            while (x < size.width) {
+                drawLine(grid, Offset(x, 0f), Offset(x, size.height), strokeWidth = 1f)
+                x += step
+            }
+            var y = step
+            while (y < size.height) {
+                drawLine(grid, Offset(0f, y), Offset(size.width, y), strokeWidth = 1f)
+                y += step
+            }
+        }
+        ProfileStyle.WALLET -> page.drawBehind {
+            val step = 18.dp.toPx()
+            val dot = 1.1.dp.toPx()
+            var y = step / 2
+            while (y < size.height) {
+                var x = step / 2
+                while (x < size.width) {
+                    drawCircle(ink.copy(alpha = 0.06f), dot, Offset(x, y))
                     x += step
                 }
                 y += step
             }
         }
         ProfileStyle.HOLO -> page.drawWithCache {
-            val sheenAlpha = if (isLight) 0.05f else 0.07f
+            val sheenAlpha = if (isLight) 0.045f else 0.06f
             val brush = Brush.linearGradient(
                 listOf(
-                    HoloTeal.copy(alpha = sheenAlpha),
+                    TitaniumHighlight.copy(alpha = sheenAlpha),
                     Color.Transparent,
-                    HoloSilver.copy(alpha = sheenAlpha * 0.8f),
+                    TitaniumSilver.copy(alpha = sheenAlpha * 0.7f),
                     Color.Transparent,
                 ),
                 start = Offset.Zero,
@@ -262,10 +369,10 @@ internal fun Modifier.appBackdrop(look: ProfileStyle = LocalAppLook.current): Mo
             onDrawBehind { drawRect(brush) }
         }
         ProfileStyle.POSTER -> page.drawBehind {
-            rotate(-8f) {
-                listOf(0.28f to 68.dp, 0.74f to 34.dp).forEach { (at, height) ->
+            rotate(-6f) {
+                listOf(0.28f to 52.dp, 0.76f to 26.dp).forEach { (at, height) ->
                     drawRect(
-                        ink.copy(alpha = 0.038f),
+                        ink.copy(alpha = 0.025f),
                         Offset(-size.width, size.height * at),
                         Size(size.width * 3, height.toPx()),
                     )
@@ -293,20 +400,10 @@ internal fun Modifier.lookCard(
     val shape = RoundedCornerShape(radius)
     val isLight = TrackerColors.isLight
 
-    val bg = when (look) {
-        ProfileStyle.HOLO -> when {
-            isLight && tier == LookSurfaceTier.HERO -> Color(0xFFF0F4F8)
-            isLight && tier == LookSurfaceTier.INSET -> Color(0xFFE7ECF2)
-            isLight -> Color(0xFFF6F8FB)
-            tier == LookSurfaceTier.HERO -> Color(0xFF13161C)
-            tier == LookSurfaceTier.INSET -> Color(0xFF181C24)
-            else -> Color(0xFF0E1116)
-        }
-        else -> when (tier) {
-            LookSurfaceTier.HERO -> TrackerColors.SurfaceCard
-            LookSurfaceTier.INSET -> TrackerColors.SurfaceElevated
-            LookSurfaceTier.STANDARD -> TrackerColors.SurfaceDark
-        }
+    val bg = when (tier) {
+        LookSurfaceTier.HERO -> TrackerColors.SurfaceCard
+        LookSurfaceTier.INSET -> TrackerColors.SurfaceElevated
+        LookSurfaceTier.STANDARD -> TrackerColors.SurfaceDark
     }
 
     return when (look) {
@@ -391,19 +488,19 @@ internal fun Modifier.lookCard(
             .border(1.dp, TrackerColors.HairlineBorderLight, shape)
 
         ProfileStyle.HOLO -> {
-            val borderColor = if (isLight) Color(0xFFCBD5E1) else Color(0xFF28303D)
-            val specularColor = if (isLight) Color.White.copy(alpha = 0.90f) else HoloSilver.copy(alpha = 0.24f)
+            val borderColor = if (isLight) TitaniumBorderLight else TitaniumBorderDark
+            val specularColor = if (isLight) Color.White.copy(alpha = 0.90f) else TitaniumHighlight.copy(alpha = 0.28f)
             this
                 .clip(shape)
                 .background(bg)
                 .drawBehind {
                     drawLine(
                         brush = Brush.horizontalGradient(
-                            listOf(Color.Transparent, specularColor, HoloTeal.copy(alpha = 0.32f), Color.Transparent)
+                            listOf(Color.Transparent, specularColor, TitaniumSilver.copy(alpha = 0.26f), Color.Transparent)
                         ),
                         start = Offset(0f, 1.5f),
                         end = Offset(size.width, 1.5f),
-                        strokeWidth = 2.5f,
+                        strokeWidth = 2f,
                     )
                 }
                 .border(1.dp, borderColor, shape)
@@ -411,22 +508,14 @@ internal fun Modifier.lookCard(
 
         ProfileStyle.POSTER -> {
             val borderColor = if (tier == LookSurfaceTier.HERO) {
-                TrackerColors.PrimaryWhite.copy(alpha = 0.75f)
-            } else {
                 TrackerColors.HairlineBorderLight
+            } else {
+                TrackerColors.HairlineBorder
             }
-            val borderWidth = if (tier == LookSurfaceTier.HERO) 1.5.dp else 1.dp
+            val borderWidth = if (tier == LookSurfaceTier.HERO) spec.cardBorderWidth else 1.dp
             this
                 .clip(shape)
                 .background(bg)
-                .drawBehind {
-                    if (tier != LookSurfaceTier.INSET) {
-                        drawRect(
-                            color = TrackerColors.PrimaryWhite.copy(alpha = if (tier == LookSurfaceTier.HERO) 0.9f else 0.35f),
-                            size = Size(size.width, if (tier == LookSurfaceTier.HERO) 3.dp.toPx() else 2.dp.toPx()),
-                        )
-                    }
-                }
                 .border(borderWidth, borderColor, shape)
         }
 
@@ -441,18 +530,14 @@ internal fun Modifier.lookCard(
 internal fun Modifier.lookSegmentedTrack(look: ProfileStyle = LocalAppLook.current): Modifier {
     val spec = lookSpecOf(look)
     val outer = RoundedCornerShape(spec.navDockRadius)
-    val isLight = TrackerColors.isLight
-    val bg = if (look == ProfileStyle.HOLO) {
-        if (isLight) Color(0xFFF6F8FB) else Color(0xFF0E1116)
-    } else TrackerColors.SurfaceDark
     val border = when (look) {
-        ProfileStyle.POSTER -> TrackerColors.PrimaryWhite.copy(alpha = 0.75f)
-        ProfileStyle.HOLO -> if (isLight) Color(0xFFCBD5E1) else Color(0xFF28303D)
+        ProfileStyle.POSTER -> TrackerColors.HairlineBorderLight
+        ProfileStyle.HOLO -> if (TrackerColors.isLight) TitaniumBorderLight else TitaniumBorderDark
         else -> TrackerColors.HairlineBorder
     }
     return this
         .clip(outer)
-        .background(bg)
+        .background(TrackerColors.SurfaceDark)
         .border(if (look == ProfileStyle.POSTER) 1.5.dp else 1.dp, border, outer)
 }
 
