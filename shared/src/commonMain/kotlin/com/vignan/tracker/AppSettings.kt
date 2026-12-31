@@ -154,11 +154,13 @@ object AppSettings {
     suspend fun setThemeMode(mode: ThemeMode, store: CredentialStore = getCredentialStore()) {
         themeMode = mode
         store.saveThemeMode(mode.id)
+        refreshWidgets()
     }
 
     suspend fun setAmoledDark(enabled: Boolean, store: CredentialStore = getCredentialStore()) {
         amoledDark = enabled
         store.saveAmoledDark(enabled)
+        refreshWidgets()
     }
 
     suspend fun setRegisterTotalsPinned(
