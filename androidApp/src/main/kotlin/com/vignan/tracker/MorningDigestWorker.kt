@@ -73,9 +73,9 @@ class MorningDigestWorker(appContext: Context, params: WorkerParameters) :
             it.day.trim().take(3).uppercase(Locale.US) == weekday
         }
         val periods = day?.periods.orEmpty()
-            .filter { it.subject.isNotBlank() }
+            .filter { it.isClassPeriod() }
             .sortedBy { it.slotNumber }
-        if (periods.isEmpty()) return "No classes in today's timetable"
+        if (periods.isEmpty()) return null
 
         val subjects = periods.map { it.subject.substringAfter('-').trim().ifBlank { it.subject } }
             .distinct()

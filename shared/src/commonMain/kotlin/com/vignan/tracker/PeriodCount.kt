@@ -21,7 +21,7 @@ private val NON_CLASS_SUBJECTS = setOf(
 )
 
 /** True only for a real class entry, not a blank/free/lunch timetable cell. */
-internal fun TimetablePeriod.isClassPeriod(): Boolean {
+fun TimetablePeriod.isClassPeriod(): Boolean {
     val subject = subject.trim()
     return slotNumber > 0 &&
         subject.any { it.isLetterOrDigit() } &&
