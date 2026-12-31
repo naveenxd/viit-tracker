@@ -853,14 +853,15 @@ private fun ProjectionInfoButton(onClick: () -> Unit) {
 
 @Composable
 private fun RangeChip(label: String, selected: Boolean, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(lookSpecOf(LocalAppLook.current).chipRadius)
     Box(
         modifier = Modifier
-            .clip(RoundedCornerShape(6.dp))
+            .clip(shape)
             .background(if (selected) TrackerColors.SurfaceElevated else Color.Transparent)
             .border(
                 1.dp,
                 if (selected) TrackerColors.HairlineBorderLight else Color.Transparent,
-                RoundedCornerShape(6.dp)
+                shape
             )
             .pressClickable { onClick() }
             .padding(horizontal = 8.dp, vertical = 4.dp)
@@ -917,10 +918,11 @@ private fun ProjectionLine(
         else -> 1f
     }
 
+    val rowShape = RoundedCornerShape(lookSpecOf(LocalAppLook.current).chipRadius)
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(6.dp))
+            .clip(rowShape)
     ) {
         // Drag previews: left swipe offers BUNK on the right edge, right swipe offers
         // HOLIDAY on the left. An already-marked day offers the way back instead
@@ -929,7 +931,7 @@ private fun ProjectionLine(
             Box(
                 modifier = Modifier
                     .matchParentSize()
-                    .clip(RoundedCornerShape(6.dp))
+                    .clip(rowShape)
                     .background(if (row.isAbsent) TrackerColors.SurfaceElevated else TrackerColors.DangerRoseSubtle)
                     .padding(end = 12.dp),
                 contentAlignment = Alignment.CenterEnd
@@ -949,7 +951,7 @@ private fun ProjectionLine(
             Box(
                 modifier = Modifier
                     .matchParentSize()
-                    .clip(RoundedCornerShape(6.dp))
+                    .clip(rowShape)
                     .background(
                         if (row.isHoliday) TrackerColors.SurfaceInput else TrackerColors.SurfaceElevated
                     )
@@ -974,12 +976,12 @@ private fun ProjectionLine(
             modifier = Modifier
                 .fillMaxWidth()
                 .offset { IntOffset(animatedOffset.roundToInt(), 0) }
-                .clip(RoundedCornerShape(6.dp))
+                .clip(rowShape)
                 // Opaque base first: the reveal behind this row must never show
                 // through, whether or not this row paints a tint of its own.
                 .background(TrackerColors.SurfaceDark)
                 .background(rowBackground)
-                .border(1.dp, rowBorder, RoundedCornerShape(6.dp))
+                .border(1.dp, rowBorder, rowShape)
                 .then(
                     // Sundays already have nothing scheduled; every other day — today
                     // included — takes the bunk (left) and holiday (right) swipes.
