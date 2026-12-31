@@ -29,4 +29,14 @@ class ReportCacheTest {
         assertTrue(stamp == at)
         assertTrue(body == "{\"ok\":true}")
     }
+
+    @Test
+    fun reportQueriesIsolateCachePerSectionAndFilter() {
+        val month = ReportQuery(fromDate = "01/12/2026", toDate = null, excludeOthers = false)
+        val tillNow = ReportQuery(fromDate = null, toDate = null, excludeOthers = false)
+        val fromTo = ReportQuery(fromDate = "01/11/2026", toDate = "30/11/2026", excludeOthers = false)
+        val tillNowExcl = ReportQuery(fromDate = null, toDate = null, excludeOthers = true)
+        val keys = setOf(month.cacheKey, tillNow.cacheKey, fromTo.cacheKey, tillNowExcl.cacheKey)
+        assertTrue(keys.size == 4, "Expected 4 unique cache keys, got $keys")
+    }
 }

@@ -39,6 +39,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -122,6 +123,12 @@ fun ReportScreen(
 
     var isReportLoading by remember { mutableStateOf(false) }
     LaunchedEffect(isReportLoading) { onLoadingChange(isReportLoading) }
+    // Keep per-mode state isolated so switching MONTH ↔ TILL NOW ↔ FROM–TO
+    // never shows another tab's stale report or error message.
+    val modeReports = remember { mutableStateMapOf<ReportMode, AttendanceReportResponse>() }
+    val modeQueries = remember { mutableStateMapOf<ReportMode, ReportQuery>() }
+    val modeRanges = remember { mutableStateMapOf<ReportMode, String>() }
+    val modeErrors = remember { mutableStateMapOf<ReportMode, String>() }
     var report by remember { mutableStateOf<AttendanceReportResponse?>(previewReport) }
     var reportQuery by remember { mutableStateOf<ReportQuery?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -129,27 +136,39 @@ fun ReportScreen(
     // Guards against an older request landing after the user switches ranges.
     var requestSeq by remember { mutableStateOf(0) }
 
-    fun load(from: String?, to: String?, rangeLabel: String, forceRefresh: Boolean = false) {
-        val query = ReportQuery(from, to, excludeOthers)
+    fun load(
+        mode: ReportMode,
+        from: String?,
+        to: String?,
+        rangeLabel: String,
+        exclude: Boolean = excludeOthers,
+        forceRefresh: Boolean = false
+    ) {
+        val query = ReportQuery(from, to, exclude)
         val seq = ++requestSeq
+        modeErrors.remove(mode)
+        modeRanges[mode] = rangeLabel
         error = null
         requestedRange = rangeLabel
 
-        // A different range must not render the previous range's numbers
-        // under the new label while its own cache/network result is pending.
-        if (reportQuery != query) {
+        // Show this mode's own previous snapshot only if it matches the active query.
+        if (modeQueries[mode] == query && modeReports[mode] != null) {
+            report = modeReports[mode]
+            reportQuery = query
+        } else {
             reportQuery = null
             report = null
         }
 
         scope.launch {
-            // Check in-memory + disk cache first. If the cached report is still
-            // inside its TTL and the user didn't explicitly force a refresh
-            // (pull-to-refresh / Load button), serve it instantly with zero
-            // wasted portal request!
+            // Check in-memory + disk cache keyed by exact (from, to, excludeOthers).
+            // Inside the 10m TTL, serve immediately with zero wasted portal request.
             val cached = repository.getCachedAttendanceReportEntry(query)
             if (seq != requestSeq) return@launch
             if (cached != null) {
+                modeReports[mode] = cached.response
+                modeQueries[mode] = query
+                modeRanges[mode] = rangeLabel
                 report = cached.response
                 reportQuery = query
                 if (!forceRefresh && isReportCacheFresh(cached.fetchedAtMs)) {
@@ -168,38 +187,51 @@ fun ReportScreen(
 
             result.fold(
                 onSuccess = {
+                    modeReports[mode] = it
+                    modeQueries[mode] = query
+                    modeRanges[mode] = rangeLabel
+                    modeErrors.remove(mode)
                     report = it
                     reportQuery = query
                 },
                 onFailure = {
-                    // Keep cached data on screen; only an empty screen shows
-                    // the failure.
-                    if (report == null) error = it.toUserMessage()
+                    // Keep cached data on screen; only an empty section shows the failure.
+                    val msg = it.toUserMessage()
+                    if (report == null) {
+                        modeErrors[mode] = msg
+                        error = msg
+                    }
                 }
             )
             isReportLoading = false
         }
     }
 
-    fun loadForMode(forceRefresh: Boolean = false) {
-        when (selectedMode) {
+    fun loadForMode(
+        mode: ReportMode = selectedMode,
+        exclude: Boolean = excludeOthers,
+        forceRefresh: Boolean = false
+    ) {
+        when (mode) {
             ReportMode.PER_MONTH -> {
                 // A whole month is requested by passing only its first day — the
                 // backend fills in the end of the range, so no toDate is sent.
-                load("01/$month/$year", null, "${monthName(month)} $year", forceRefresh)
+                load(mode, "01/$month/$year", null, "${monthName(month)} $year", exclude, forceRefresh)
             }
             // Semester to date: neither date is needed, just omit both.
-            ReportMode.TILL_NOW -> load(null, null, "semester to date", forceRefresh)
+            ReportMode.TILL_NOW -> load(mode, null, null, "semester to date", exclude, forceRefresh)
             ReportMode.FROM_TO -> {
                 if (fromDate.isBlank() || toDate.isBlank()) {
                     requestSeq++
                     isReportLoading = false
-                    error = "Pick both the from and to dates."
+                    val msg = "Pick both the from and to dates."
+                    modeErrors[mode] = msg
+                    error = msg
                     report = null
                     reportQuery = null
                     return
                 }
-                load(fromDate, toDate, "$fromDate → $toDate", forceRefresh)
+                load(mode, fromDate, toDate, "$fromDate → $toDate", exclude, forceRefresh)
             }
         }
     }
@@ -210,7 +242,7 @@ fun ReportScreen(
         excludeOthers = value
         val canLoad = selectedMode != ReportMode.FROM_TO ||
             (fromDate.isNotBlank() && toDate.isNotBlank())
-        if (canLoad) loadForMode()
+        if (canLoad) loadForMode(mode = selectedMode, exclude = value)
     }
 
     fun selectMode(mode: ReportMode) {
@@ -218,16 +250,20 @@ fun ReportScreen(
         selectedModeName = mode.name
         error = null
         when (mode) {
-            // Till now needs no input, so load it straight away.
-            ReportMode.TILL_NOW -> loadForMode()
-            // Monthly is fully driven by the dropdowns — load the current selection.
-            ReportMode.PER_MONTH -> loadForMode()
-            // From-to waits for the user to pick dates.
+            // Pass `mode` explicitly — `selectedMode` won't update until next recomposition.
+            ReportMode.TILL_NOW -> loadForMode(mode = ReportMode.TILL_NOW)
+            ReportMode.PER_MONTH -> loadForMode(mode = ReportMode.PER_MONTH)
             ReportMode.FROM_TO -> {
-                requestSeq++
-                isReportLoading = false
-                report = null
-                reportQuery = null
+                if (fromDate.isNotBlank() && toDate.isNotBlank()) {
+                    loadForMode(mode = ReportMode.FROM_TO)
+                } else {
+                    requestSeq++
+                    isReportLoading = false
+                    report = null
+                    reportQuery = null
+                    requestedRange = "PICK A RANGE"
+                    error = null
+                }
             }
         }
     }
