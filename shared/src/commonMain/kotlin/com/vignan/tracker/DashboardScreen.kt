@@ -277,10 +277,21 @@ fun DashboardScreen(
                                 }
 
                                 item {
-                                    HeroAttendanceCard(
+                                    val homeSkips = if (hasData) {
+                                        skippablePeriods(totalAttended, totalConducted, AppSettings.targetPct)
+                                    } else 0
+                                    val branchSem = listOfNotNull(
+                                        liveResponse?.profile?.branch?.takeIf { it.isNotBlank() },
+                                        liveResponse?.profile?.semester?.takeIf { it.isNotBlank() }
+                                    ).joinToString(" · ")
+                                    StyledHeroAttendanceCard(
                                         overallPercentage = overallPercentage,
                                         totalAttended = totalAttended,
                                         totalConducted = totalConducted,
+                                        skippable = homeSkips,
+                                        studentName = displayName(data?.studentName.orEmpty()),
+                                        branchSemester = branchSem,
+                                        rollNumber = data?.rollNumber.orEmpty(),
                                         hasData = hasData,
                                         dataVersion = dataVersion
                                     )
@@ -450,149 +461,6 @@ internal fun attendanceStatusColor(
     TrackerColors.TextMuted
 } else {
     attendanceStatus(overallPercentage, targetPct).color
-}
-
-/**
- * The home tab's hero: the big percentage + progress bar.
- *
- * Identity (greeting, name, roll, branch/semester, status pill) moved up into
- * the shared [ScreenHeader]; this card now only carries the number, exactly the
- * way every other tab starts with a single focused block under its header.
- */
-@Composable
-private fun HeroAttendanceCard(
-    overallPercentage: Double,
-    totalAttended: Int,
-    totalConducted: Int,
-    hasData: Boolean,
-    dataVersion: Int = 0
-) {
-    val statusColor = attendanceStatusColor(hasData, overallPercentage)
-    val look = LocalAppLook.current
-
-    val body: @Composable () -> Unit = {
-        // Attendance block: renders the "-/-" placeholder first, then the real
-        // numbers appear (fade + lift + scale) once the snapshot lands — the same
-        // read as the home-screen widget's syncing → data transition. Every manual
-        // refresh bumps dataVersion, so the reveal replays on each pull too.
-        AnimatedContent(
-            targetState = if (hasData) "data:$dataVersion" else "placeholder",
-            transitionSpec = {
-                (fadeIn(animationSpec = motionTween(Motion.Medium, delayMillis = Motion.Fast)) +
-                        scaleIn(
-                            initialScale = 0.94f,
-                            animationSpec = motionTween(Motion.Medium, delayMillis = Motion.Fast)
-                        ) +
-                        slideInVertically(
-                            animationSpec = motionTween(Motion.Medium, delayMillis = Motion.Fast)
-                        ) { it / 4 })
-                    .togetherWith(fadeOut(animationSpec = motionTween(Motion.Fast)))
-            },
-            label = "heroAttendanceReveal"
-        ) { state ->
-            // "placeholder" is the "-/-" state; anything else is a real snapshot.
-            val ready = state != "placeholder"
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.Bottom
-            ) {
-                Row(verticalAlignment = Alignment.Bottom) {
-                    if (ready) {
-                        val pctText = formatPercentage(overallPercentage)
-                        val intPart = pctText.substringBefore('.')
-                        val fracPart = if ('.' in pctText) "." + pctText.substringAfter('.') else null
-                        val heroSpec = lookSpecOf(look)
-                        Text(
-                            text = intPart,
-                            color = TrackerColors.TextPrimary,
-                            fontSize = if (look == ProfileStyle.CLASSIC) 58.sp else 52.sp,
-                            fontWeight = heroSpec.heroNumberWeight,
-                            fontFamily = heroSpec.heroNumberFont,
-                            lineHeight = 52.sp
-                        )
-                        if (fracPart != null) {
-                            Text(
-                                text = fracPart,
-                                color = statusColor,
-                                fontSize = 24.sp,
-                                fontWeight = if (look == ProfileStyle.CLASSIC) FontWeight.Normal else FontWeight.Bold,
-                                fontFamily = heroSpec.heroNumberFont,
-                                modifier = Modifier.padding(bottom = 6.dp)
-                            )
-                        }
-                    } else {
-                        Text(
-                            text = "—",
-                            color = TrackerColors.TextMuted,
-                            fontSize = 52.sp,
-                            fontWeight = FontWeight.Black,
-                            fontFamily = FontFamily.Monospace,
-                            lineHeight = 52.sp
-                        )
-                    }
-                }
-
-                Column(
-                    horizontalAlignment = Alignment.End,
-                    modifier = Modifier.padding(bottom = 8.dp)
-                ) {
-                    Text(
-                        text = if (ready) "$totalAttended / $totalConducted" else "— / —",
-                        color = if (ready) TrackerColors.TextSecondary else TrackerColors.TextSubtle,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold,
-                        fontFamily = FontFamily.Monospace
-                    )
-                    Text(
-                        text = "classes attended",
-                        color = TrackerColors.TextSubtle,
-                        fontSize = 10.sp,
-                        fontFamily = FontFamily.SansSerif
-                    )
-                }
-            }
-        }
-
-        Spacer(modifier = Modifier.height(10.dp))
-
-        // Progress bar — subtle 1px track that fills in with the data
-        val progress by animateFloatAsState(
-            targetValue = (overallPercentage / 100.0).toFloat().coerceIn(0f, 1f),
-            animationSpec = motionTween(Motion.Progress),
-            label = "heroAttendanceProgress"
-        )
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(1.dp)
-                .clip(CircleShape)
-                .background(TrackerColors.HairlineBorderLight)
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth(progress)
-                    .height(1.dp)
-                    .clip(CircleShape)
-                    .background(statusColor)
-            )
-        }
-    }
-
-    if (look == ProfileStyle.CLASSIC) {
-        Column(modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 4.dp)) {
-            body()
-        }
-    } else {
-        LookFeatureCard(
-            tag = "ATTENDANCE",
-            headerTrailing = if (hasData) "$totalAttended / $totalConducted" else null,
-            look = look
-        ) {
-            body()
-        }
-    }
 }
 
 /**
