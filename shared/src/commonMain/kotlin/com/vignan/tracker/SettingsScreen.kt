@@ -287,8 +287,8 @@ fun SettingsScreen(
             SettingsDivider()
             SettingsToggleRow(
                 label = "Pin register totals",
-                detail = if (registerPinned) "ATTED/HELD and % stay visible"
-                else "ATTED/HELD and % follow the date columns",
+                detail = if (registerPinned) "ATT/HELD and % stay visible"
+                else "ATT/HELD and % follow the date columns",
                 checked = registerPinned,
                 onCheckedChange = { enabled ->
                     scope.launch { AppSettings.setRegisterTotalsPinned(enabled) }

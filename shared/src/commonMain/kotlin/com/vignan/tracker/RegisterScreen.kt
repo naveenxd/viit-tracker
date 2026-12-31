@@ -441,7 +441,7 @@ private val RAW_HEADER_H = 42.dp
 // Floor width: enough for the "DD/MM" column header, the widest thing a narrow
 // column must show. Tokens wider than this stretch the whole column.
 private val RAW_MIN_CELL_W = 36.dp
-// Totals columns (ATTED/HELD and %), sized for their widest values at 10.sp
+// Totals columns (ATT/HELD and %), sized for their widest values at 10.sp
 // mono: "100/100" and "100.00" plus cell padding. They trail at the end of the
 // scroll by default, or pin right via AppSettings.registerTotalsPinned.
 private val RAW_TOTALS_COL_W = 54.dp
@@ -631,9 +631,9 @@ private fun RegisterRawView(register: AttendanceRegisterResponse) {
                                     .height(gridHeight)
                                     .background(TrackerColors.HairlineBorder)
                             )
-                            // ATTED/HELD — the portal-printed "32/34" per subject.
+                            // ATT/HELD — the portal-printed "32/34" per subject.
                             RawTotalsColumn(
-                                header = "ATTED/\nHELD",
+                                header = "ATT/\nHELD",
                                 width = RAW_TOTALS_COL_W,
                                 subjects = subjects
                             ) { subject ->
@@ -671,9 +671,9 @@ private fun RegisterRawView(register: AttendanceRegisterResponse) {
                         .background(TrackerColors.HairlineBorder)
                 )
 
-                // Pinned ATTED/HELD column — the portal-printed "32/34" per subject.
+                // Pinned ATT/HELD column — the portal-printed "32/34" per subject.
                 RawTotalsColumn(
-                    header = "ATTED/\nHELD",
+                    header = "ATT/\nHELD",
                     width = RAW_TOTALS_COL_W,
                     subjects = subjects
                 ) { subject ->
