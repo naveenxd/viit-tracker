@@ -576,12 +576,13 @@ private fun ReportDatePickerField(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val fieldShape = RoundedCornerShape(lookSpecOf(LocalAppLook.current).insetRadius)
     Row(
         modifier = modifier
             .height(46.dp)
-            .clip(RoundedCornerShape(10.dp))
+            .clip(fieldShape)
             .background(TrackerColors.SurfaceInput)
-            .border(1.dp, TrackerColors.HairlineBorder, RoundedCornerShape(10.dp))
+            .border(1.dp, TrackerColors.HairlineBorder, fieldShape)
             .pressClickable(pressedScale = 0.99f) { onClick() }
             .padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -642,16 +643,17 @@ private fun ReportDropdownField(
 
     BoxWithConstraints(modifier = modifier) {
         val menuWidth = maxWidth
+        val fieldShape = RoundedCornerShape(lookSpecOf(LocalAppLook.current).insetRadius)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(46.dp)
-                .clip(RoundedCornerShape(10.dp))
+                .clip(fieldShape)
                 .background(TrackerColors.SurfaceInput)
                 .border(
                     1.dp,
                     if (expanded) TrackerColors.BorderFocused else TrackerColors.HairlineBorder,
-                    RoundedCornerShape(10.dp)
+                    fieldShape
                 )
                 .pressClickable(pressedScale = 0.99f) { expanded = !expanded }
                 .padding(horizontal = 14.dp),
@@ -683,7 +685,7 @@ private fun ReportDropdownField(
             expanded = expanded,
             onDismissRequest = { expanded = false },
             containerColor = TrackerColors.SurfaceElevated,
-            shape = RoundedCornerShape(10.dp),
+            shape = fieldShape,
             border = BorderStroke(1.dp, TrackerColors.HairlineBorderLight),
             offset = DpOffset(0.dp, 0.dp),
             modifier = Modifier.width(menuWidth)
@@ -758,7 +760,7 @@ private fun ReportLoadButton(
     Box(
         modifier = modifier
             .height(46.dp)
-            .clip(RoundedCornerShape(8.dp))
+            .clip(RoundedCornerShape(lookSpecOf(LocalAppLook.current).insetRadius))
             .background(if (enabled) TrackerColors.PrimaryWhite else TrackerColors.SurfaceElevated)
             .pressClickable(enabled = enabled) { onClick() },
         contentAlignment = Alignment.Center
@@ -1034,7 +1036,7 @@ private fun ReportSubjectList(
 
 // ---------------------------------------------------------------- subject drill-down sheet
 
-private fun classesNeededForTarget(
+internal fun classesNeededForTarget(
     attended: Int,
     held: Int,
     targetPct: Double = AppSettings.targetPct
@@ -1231,16 +1233,17 @@ private fun ReportSubjectDetailSheet(
                 ) {
                     listOf(1, 2, 3, 5).forEach { count ->
                         val active = simCount == count
+                        val simChipShape = RoundedCornerShape(lookSpecOf(LocalAppLook.current).chipRadius)
                         Box(
                             modifier = Modifier
                                 .weight(1f)
                                 .height(32.dp)
-                                .clip(RoundedCornerShape(8.dp))
+                                .clip(simChipShape)
                                 .background(if (active) TrackerColors.PrimaryWhite else TrackerColors.SurfaceDark)
                                 .border(
                                     1.dp,
                                     if (active) TrackerColors.PrimaryWhite else TrackerColors.HairlineBorder,
-                                    RoundedCornerShape(8.dp)
+                                    simChipShape
                                 )
                                 .pressClickable { simCount = count },
                             contentAlignment = Alignment.Center
@@ -1333,11 +1336,12 @@ private fun ReportSubjectDetailSheet(
                             val token = day.status.trim().uppercase().replace(" ", "")
                             val hasAbsent = token.contains('A')
                             val accent = if (hasAbsent) TrackerColors.DangerRose else TrackerColors.SafeEmerald
+                            val histShape = RoundedCornerShape(lookSpecOf(LocalAppLook.current).chipRadius)
                             Box(
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(6.dp))
+                                    .clip(histShape)
                                     .background(accent.copy(alpha = 0.13f))
-                                    .border(1.dp, accent.copy(alpha = 0.42f), RoundedCornerShape(6.dp))
+                                    .border(1.dp, accent.copy(alpha = 0.42f), histShape)
                                     .padding(horizontal = 7.dp, vertical = 4.dp)
                             ) {
                                 Text(
@@ -1364,15 +1368,16 @@ private fun SimToggleChip(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val shape = RoundedCornerShape(lookSpecOf(LocalAppLook.current).chipRadius)
     Box(
         modifier = modifier
             .height(34.dp)
-            .clip(RoundedCornerShape(8.dp))
+            .clip(shape)
             .background(if (selected) accent.copy(alpha = 0.16f) else TrackerColors.SurfaceDark)
             .border(
                 1.dp,
                 if (selected) accent.copy(alpha = 0.6f) else TrackerColors.HairlineBorder,
-                RoundedCornerShape(8.dp)
+                shape
             )
             .pressClickable { onClick() },
         contentAlignment = Alignment.Center
@@ -1456,12 +1461,13 @@ private fun SkeletonBar(
 
 @Composable
 private fun ReportErrorCard(message: String, onRetry: () -> Unit) {
+    val errShape = RoundedCornerShape(lookSpecOf(LocalAppLook.current).cardRadius)
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(errShape)
             .background(TrackerColors.SurfaceDark)
-            .border(1.dp, TrackerColors.DangerRose.copy(alpha = 0.5f), RoundedCornerShape(12.dp))
+            .border(1.dp, TrackerColors.DangerRose.copy(alpha = 0.5f), errShape)
             .padding(14.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
