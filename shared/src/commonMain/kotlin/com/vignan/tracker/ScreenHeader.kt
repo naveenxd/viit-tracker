@@ -68,6 +68,9 @@ fun ScreenHeader(
 ) {
     val look = LocalAppLook.current
     val spec = lookSpecOf(look)
+    val fonts = rememberLookFonts(look)
+    val isPoster = look == ProfileStyle.POSTER
+    val suffixInSubtitle = look != ProfileStyle.CLASSIC && !titleSuffix.isNullOrBlank()
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -75,36 +78,50 @@ fun ScreenHeader(
         verticalAlignment = Alignment.Top
     ) {
         Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = eyebrow,
-                color = TrackerColors.TextMuted,
-                fontSize = 10.sp,
-                fontWeight = FontWeight.Bold,
-                fontFamily = FontFamily.Monospace,
-                letterSpacing = if (spec.isSharpEditorial) 3.sp else 2.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (isPoster) {
+                    LookIndexTag(index = "VIIT", look = look)
+                }
+                Text(
+                    text = eyebrow,
+                    color = TrackerColors.TextMuted,
+                    fontSize = 9.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    fontFamily = FontFamily.Monospace,
+                    letterSpacing = if (isPoster) 2.2.sp else 2.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
 
-            Spacer(modifier = Modifier.height(6.dp))
+            Spacer(modifier = Modifier.height(if (isPoster) 4.dp else 6.dp))
 
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = if (spec.isSharpEditorial) title.uppercase() else title,
+                    text = if (isPoster) title.uppercase() else title,
                     color = TrackerColors.TextPrimary,
-                    fontSize = when {
-                        spec.isSharpEditorial -> 20.sp
-                        look == ProfileStyle.CLASSIC -> 20.sp
-                        else -> 18.sp
+                    fontSize = when (look) {
+                        ProfileStyle.POSTER -> 30.sp
+                        ProfileStyle.COVER -> 23.sp
+                        ProfileStyle.CLASSIC -> 20.sp
+                        else -> 21.sp
                     },
-                    fontWeight = spec.displayWeight,
-                    fontFamily = spec.displayFont,
-                    letterSpacing = spec.displayTracking.sp,
+                    lineHeight = when (look) {
+                        ProfileStyle.POSTER -> 31.sp
+                        else -> 24.sp
+                    },
+                    fontWeight = fonts.displayWeight,
+                    fontFamily = fonts.display,
+                    letterSpacing = when (look) {
+                        ProfileStyle.POSTER -> 0.4.sp
+                        ProfileStyle.COVER -> (-0.7).sp
+                        else -> spec.displayTracking.sp
+                    },
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false)
                 )
-                if (!titleSuffix.isNullOrBlank()) {
+                if (!titleSuffix.isNullOrBlank() && !suffixInSubtitle) {
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
                         text = titleSuffix,
@@ -116,12 +133,18 @@ fun ScreenHeader(
                 }
             }
 
-            if (!subtitle.isNullOrBlank()) {
+            val resolvedSubtitle = if (suffixInSubtitle) {
+                listOfNotNull(titleSuffix?.removeSurrounding("(", ")"), subtitle?.takeIf { it.isNotBlank() })
+                    .joinToString("  ·  ")
+            } else {
+                subtitle
+            }
+            if (!resolvedSubtitle.isNullOrBlank()) {
                 Spacer(modifier = Modifier.height(3.dp))
                 Text(
-                    text = subtitle,
+                    text = if (isPoster) resolvedSubtitle.uppercase() else resolvedSubtitle,
                     color = TrackerColors.TextSubtle,
-                    fontSize = 11.sp,
+                    fontSize = 10.5.sp,
                     fontFamily = FontFamily.Monospace,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis

@@ -33,13 +33,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -47,9 +47,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /**
- * Renders the Home tab hero using genuinely distinct structural layouts
- * per [ProfileStyle] — matching the design showcase instead of swapping only
- * corner radius or a subtle shade.
+ * Renders the Home tab hero using genuinely distinct structural layouts and
+ * real display typography per [ProfileStyle].
+ *
+ * `CLASSIC` intentionally stays on the exact editorial serif design.
  */
 @Composable
 internal fun StyledHeroAttendanceCard(
@@ -62,12 +63,15 @@ internal fun StyledHeroAttendanceCard(
     rollNumber: String,
     hasData: Boolean,
     dataVersion: Int,
+    greeting: String = "",
+    onSettingsClick: () -> Unit = {},
 ) {
     val look = LocalAppLook.current
+    val fonts = rememberLookFonts(look)
     val statusColor = attendanceStatusColor(hasData, overallPercentage)
-    val pctText = if (hasData) formatPercentage(overallPercentage) else "—"
-    val intPart = if (hasData) pctText.substringBefore('.') else "—"
-    val fracPart = if (hasData && '.' in pctText) "." + pctText.substringAfter('.') else null
+    val pctRaw = if (hasData) formatPercentage(overallPercentage).removeSuffix("%") else "—"
+    val intPart = if (hasData) pctRaw.substringBefore('.') else "—"
+    val fracDigits = if (hasData && '.' in pctRaw) "." + pctRaw.substringAfter('.') else null
     val progress by animateFloatAsState(
         targetValue = (overallPercentage / 100.0).toFloat().coerceIn(0f, 1f),
         animationSpec = motionTween(Motion.Progress),
@@ -77,7 +81,7 @@ internal fun StyledHeroAttendanceCard(
     when (look) {
         ProfileStyle.CLASSIC -> ClassicHeroCard(
             intPart = intPart,
-            fracPart = fracPart,
+            fracPart = if (hasData) (fracDigits ?: "") + "%" else null,
             totalAttended = totalAttended,
             totalConducted = totalConducted,
             progress = progress,
@@ -87,32 +91,41 @@ internal fun StyledHeroAttendanceCard(
         )
 
         ProfileStyle.COVER -> CoverHeroCard(
+            fonts = fonts,
+            greeting = greeting,
+            studentName = studentName,
+            overallPercentage = overallPercentage,
             intPart = intPart,
-            fracPart = fracPart,
+            fracPart = fracDigits,
             totalAttended = totalAttended,
             totalConducted = totalConducted,
             skippable = skippable,
             progress = progress,
             statusColor = statusColor,
             hasData = hasData,
+            onSettingsClick = onSettingsClick,
         )
 
         ProfileStyle.LANYARD -> LanyardHeroCard(
+            fonts = fonts,
             intPart = intPart,
-            fracPart = fracPart,
+            fracPart = fracDigits,
             totalAttended = totalAttended,
             totalConducted = totalConducted,
             skippable = skippable,
             studentName = studentName,
             branchSemester = branchSemester,
+            rollNumber = rollNumber,
             progress = progress,
             statusColor = statusColor,
             hasData = hasData,
+            onSettingsClick = onSettingsClick,
         )
 
         ProfileStyle.FLIP -> FlipHeroCard(
+            fonts = fonts,
             intPart = intPart,
-            fracPart = fracPart,
+            fracPart = fracDigits,
             totalAttended = totalAttended,
             totalConducted = totalConducted,
             skippable = skippable,
@@ -122,8 +135,9 @@ internal fun StyledHeroAttendanceCard(
         )
 
         ProfileStyle.WALLET -> WalletHeroCard(
+            fonts = fonts,
             intPart = intPart,
-            fracPart = fracPart,
+            fracPart = fracDigits,
             totalAttended = totalAttended,
             totalConducted = totalConducted,
             skippable = skippable,
@@ -134,8 +148,10 @@ internal fun StyledHeroAttendanceCard(
         )
 
         ProfileStyle.HOLO -> HoloHeroAttendanceCard(
+            fonts = fonts,
+            overallPercentage = overallPercentage,
             intPart = intPart,
-            fracPart = fracPart,
+            fracPart = fracDigits,
             totalAttended = totalAttended,
             totalConducted = totalConducted,
             skippable = skippable,
@@ -145,9 +161,10 @@ internal fun StyledHeroAttendanceCard(
         )
 
         ProfileStyle.POSTER -> PosterHeroCard(
+            fonts = fonts,
             overallPercentage = overallPercentage,
             intPart = intPart,
-            fracPart = fracPart,
+            fracPart = fracDigits,
             totalAttended = totalAttended,
             totalConducted = totalConducted,
             skippable = skippable,
@@ -234,9 +251,17 @@ private fun ClassicHeroCard(
     }
 }
 
-/** COVER: Tonal charcoal full-width banner + overlapping floating stat card. */
+/**
+ * COVER: Full-width tonal charcoal banner with greeting + name merged inside,
+ * plus an overlapping floating stat card with its negative height properly
+ * collapsed (no dead gap below).
+ */
 @Composable
 private fun CoverHeroCard(
+    fonts: LookFonts,
+    greeting: String,
+    studentName: String,
+    overallPercentage: Double,
     intPart: String,
     fracPart: String?,
     totalAttended: Int,
@@ -245,26 +270,80 @@ private fun CoverHeroCard(
     progress: Float,
     statusColor: Color,
     hasData: Boolean,
+    onSettingsClick: () -> Unit,
 ) {
-    val bannerBg = Brush.verticalGradient(listOf(Color(0xFF1F232A), Color(0xFF111317)))
+    val bannerBg = Brush.verticalGradient(listOf(Color(0xFF20242C), Color(0xFF111317)))
+    val statusLabel = if (hasData) attendanceStatus(overallPercentage).label else "SYNCING"
     Column(modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(26.dp))
                 .background(bannerBg)
-                .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(26.dp))
-                .padding(start = 18.dp, end = 18.dp, top = 18.dp, bottom = 30.dp),
+                .border(1.dp, Color.White.copy(alpha = 0.09f), RoundedCornerShape(26.dp))
+                .padding(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 34.dp),
         ) {
-            Text(
-                text = "OVERALL ATTENDANCE",
-                color = Color.White.copy(alpha = 0.62f),
-                fontSize = 9.5.sp,
-                fontWeight = FontWeight.Bold,
-                fontFamily = FontFamily.Monospace,
-                letterSpacing = 1.6.sp,
-            )
-            Spacer(modifier = Modifier.height(12.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Top,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = greeting.ifBlank { "OVERALL ATTENDANCE" },
+                        color = Color.White.copy(alpha = 0.62f),
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = FontFamily.Monospace,
+                        letterSpacing = 1.6.sp,
+                    )
+                    Spacer(modifier = Modifier.height(3.dp))
+                    Text(
+                        text = studentName.ifBlank { "Student" },
+                        color = Color(0xFFF4F4F5),
+                        fontSize = 22.sp,
+                        fontWeight = fonts.displayWeight,
+                        fontFamily = fonts.display,
+                        letterSpacing = (-0.7).sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(statusColor.copy(alpha = 0.16f))
+                            .border(1.dp, statusColor.copy(alpha = 0.45f), CircleShape)
+                            .padding(horizontal = 9.dp, vertical = 4.dp),
+                    ) {
+                        Text(
+                            text = "● $statusLabel",
+                            color = statusColor,
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.Bold,
+                            fontFamily = FontFamily.Monospace,
+                            letterSpacing = 0.7.sp,
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .size(32.dp)
+                            .clip(CircleShape)
+                            .background(Color.White.copy(alpha = 0.12f))
+                            .border(1.dp, Color.White.copy(alpha = 0.2f), CircleShape)
+                            .pressClickable { onSettingsClick() },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        SettingsGlyph(color = Color(0xFFF4F4F5))
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(22.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -274,27 +353,26 @@ private fun CoverHeroCard(
                     Text(
                         text = intPart,
                         color = Color(0xFFF4F4F5),
-                        fontSize = 58.sp,
-                        fontWeight = FontWeight.Bold,
-                        fontFamily = FontFamily.SansSerif,
+                        fontSize = 60.sp,
+                        fontWeight = fonts.numberWeight,
+                        fontFamily = fonts.number,
                         lineHeight = 56.sp,
+                        letterSpacing = (-2).sp,
                     )
-                    if (fracPart != null) {
-                        Text(
-                            text = "$fracPart%",
-                            color = statusColor,
-                            fontSize = 23.sp,
-                            fontWeight = FontWeight.Bold,
-                            fontFamily = FontFamily.SansSerif,
-                            modifier = Modifier.padding(bottom = 7.dp),
-                        )
-                    }
+                    Text(
+                        text = if (hasData) "${fracPart.orEmpty()}%" else "",
+                        color = statusColor,
+                        fontSize = 24.sp,
+                        fontWeight = fonts.numberWeight,
+                        fontFamily = fonts.number,
+                        modifier = Modifier.padding(bottom = 8.dp),
+                    )
                 }
-                Column(horizontalAlignment = Alignment.End, modifier = Modifier.padding(bottom = 8.dp)) {
+                Column(horizontalAlignment = Alignment.End, modifier = Modifier.padding(bottom = 9.dp)) {
                     Text(
                         text = if (hasData) "$totalAttended / $totalConducted" else "— / —",
                         color = Color(0xFFE4E4E7),
-                        fontSize = 13.5.sp,
+                        fontSize = 14.sp,
                         fontWeight = FontWeight.Bold,
                         fontFamily = FontFamily.Monospace,
                     )
@@ -324,12 +402,19 @@ private fun CoverHeroCard(
             }
         }
 
-        // Overlapping floating card pulled up onto the banner edge
+        // Collapse layout height by overlap amount so there is zero dead gap below.
+        val overlap = 20.dp
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 10.dp)
-                .offset(y = (-18).dp)
+                .layout { measurable, constraints ->
+                    val p = measurable.measure(constraints)
+                    val lift = overlap.roundToPx()
+                    layout(p.width, (p.height - lift).coerceAtLeast(0)) {
+                        p.placeRelative(0, -lift)
+                    }
+                }
                 .clip(RoundedCornerShape(18.dp))
                 .background(TrackerColors.SurfaceCard)
                 .border(1.dp, TrackerColors.HairlineBorderLight, RoundedCornerShape(18.dp))
@@ -350,9 +435,9 @@ private fun CoverHeroCard(
                 Text(
                     text = if (hasData) "$skippable periods" else "—",
                     color = if (hasData && skippable > 0) TrackerColors.SafeEmerald else TrackerColors.TextPrimary,
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.Bold,
-                    fontFamily = FontFamily.SansSerif,
+                    fontSize = 18.sp,
+                    fontWeight = fonts.displayWeight,
+                    fontFamily = fonts.display,
                 )
             }
             Column(horizontalAlignment = Alignment.End) {
@@ -369,7 +454,7 @@ private fun CoverHeroCard(
                     text = if (hasData) "${(totalConducted - totalAttended).coerceAtLeast(0)} classes" else "—",
                     color = TrackerColors.TextPrimary,
                     fontSize = 14.sp,
-                    fontWeight = FontWeight.SemiBold,
+                    fontWeight = FontWeight.Bold,
                     fontFamily = FontFamily.Monospace,
                 )
             }
@@ -377,9 +462,10 @@ private fun CoverHeroCard(
     }
 }
 
-/** LANYARD: Physical top strap + clip + inverted monochrome badge header band with punch slot. */
+/** LANYARD: Physical strap + clasp + inverted monochrome campus ID header band merged with student identity. */
 @Composable
 private fun LanyardHeroCard(
+    fonts: LookFonts,
     intPart: String,
     fracPart: String?,
     totalAttended: Int,
@@ -387,16 +473,18 @@ private fun LanyardHeroCard(
     skippable: Int,
     studentName: String,
     branchSemester: String,
+    rollNumber: String,
     progress: Float,
     statusColor: Color,
     hasData: Boolean,
+    onSettingsClick: () -> Unit,
 ) {
     Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        // Strap + metal clasp motif
+        // Strap + metal clasp
         Box(
             modifier = Modifier
-                .width(34.dp)
-                .height(12.dp)
+                .width(40.dp)
+                .height(14.dp)
                 .clip(RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp))
                 .background(TrackerColors.SurfaceElevated)
                 .border(1.dp, TrackerColors.HairlineBorderLight, RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp)),
@@ -404,60 +492,81 @@ private fun LanyardHeroCard(
         Box(
             modifier = Modifier
                 .offset(y = (-2).dp)
-                .width(20.dp)
-                .height(7.dp)
+                .width(24.dp)
+                .height(8.dp)
                 .clip(RoundedCornerShape(3.dp))
                 .background(TrackerColors.PureBlack)
-                .border(1.5.dp, TrackerColors.TextMuted, RoundedCornerShape(3.dp)),
+                .border(1.5.dp, TrackerColors.TextSecondary, RoundedCornerShape(3.dp)),
         )
 
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .offset(y = (-4).dp)
+                .layout { measurable, constraints ->
+                    val p = measurable.measure(constraints)
+                    val lift = 5.dp.roundToPx()
+                    layout(p.width, (p.height - lift).coerceAtLeast(0)) {
+                        p.placeRelative(0, -lift)
+                    }
+                }
                 .clip(RoundedCornerShape(16.dp))
                 .background(TrackerColors.SurfaceCard)
                 .border(1.dp, TrackerColors.HairlineBorderLight, RoundedCornerShape(16.dp)),
         ) {
-            // High-contrast inverted monochrome campus ID band
+            // High-contrast inverted monochrome campus ID header band
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(TrackerColors.PrimaryWhite)
-                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                    .padding(horizontal = 16.dp, vertical = 11.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Box(
                     modifier = Modifier
-                        .size(width = 36.dp, height = 5.dp)
+                        .size(width = 40.dp, height = 5.dp)
                         .clip(CircleShape)
                         .background(TrackerColors.PureBlack.copy(alpha = 0.28f)),
                 )
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(10.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(
-                        text = branchSemester.ifBlank { "CAMPUS ID · ATTENDANCE" }.uppercase(),
-                        color = TrackerColors.PureBlack.copy(alpha = 0.72f),
-                        fontSize = 9.sp,
-                        fontWeight = FontWeight.Bold,
-                        fontFamily = FontFamily.Monospace,
-                        letterSpacing = 1.1.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Text(
-                        text = studentName.ifBlank { "VIIT" }.uppercase(),
-                        color = TrackerColors.PureBlack,
-                        fontSize = 9.5.sp,
-                        fontWeight = FontWeight.Black,
-                        fontFamily = FontFamily.Monospace,
-                        maxLines = 1,
-                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = listOfNotNull(branchSemester.ifBlank { null }, rollNumber.ifBlank { null })
+                                .joinToString(" · ").ifBlank { "CAMPUS ID · ATTENDANCE" }.uppercase(),
+                            color = TrackerColors.PureBlack.copy(alpha = 0.68f),
+                            fontSize = 8.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            fontFamily = FontFamily.Monospace,
+                            letterSpacing = 1.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = studentName.ifBlank { "Student" },
+                            color = TrackerColors.PureBlack,
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Black,
+                            fontFamily = fonts.display,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Box(
+                        modifier = Modifier
+                            .size(32.dp)
+                            .clip(RoundedCornerShape(9.dp))
+                            .border(1.dp, TrackerColors.PureBlack.copy(alpha = 0.28f), RoundedCornerShape(9.dp))
+                            .pressClickable { onSettingsClick() },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        SettingsGlyph(color = TrackerColors.PureBlack)
+                    }
                 }
             }
 
@@ -471,21 +580,19 @@ private fun LanyardHeroCard(
                         Text(
                             text = intPart,
                             color = TrackerColors.TextPrimary,
-                            fontSize = 52.sp,
-                            fontWeight = FontWeight.Black,
-                            fontFamily = FontFamily.SansSerif,
-                            lineHeight = 50.sp,
+                            fontSize = 54.sp,
+                            fontWeight = fonts.numberWeight,
+                            fontFamily = fonts.number,
+                            lineHeight = 52.sp,
                         )
-                        if (fracPart != null) {
-                            Text(
-                                text = "$fracPart%",
-                                color = statusColor,
-                                fontSize = 22.sp,
-                                fontWeight = FontWeight.Bold,
-                                fontFamily = FontFamily.SansSerif,
-                                modifier = Modifier.padding(bottom = 5.dp),
-                            )
-                        }
+                        Text(
+                            text = if (hasData) "${fracPart.orEmpty()}%" else "",
+                            color = statusColor,
+                            fontSize = 22.sp,
+                            fontWeight = FontWeight.Bold,
+                            fontFamily = fonts.number,
+                            modifier = Modifier.padding(bottom = 5.dp),
+                        )
                     }
                     Column(horizontalAlignment = Alignment.End, modifier = Modifier.padding(bottom = 6.dp)) {
                         Text(
@@ -499,13 +606,13 @@ private fun LanyardHeroCard(
                             text = if (hasData) "+$skippable skips" else "syncing",
                             color = statusColor,
                             fontSize = 10.sp,
-                            fontWeight = FontWeight.SemiBold,
+                            fontWeight = FontWeight.Bold,
                             fontFamily = FontFamily.Monospace,
                         )
                     }
                 }
                 Spacer(modifier = Modifier.height(12.dp))
-                HeroProgressTrack(progress = progress, color = TrackerColors.PrimaryWhite, heightDp = 5f)
+                LookProgressBar(progress = progress, color = TrackerColors.PrimaryWhite, height = 6.dp, look = ProfileStyle.LANYARD)
             }
         }
     }
@@ -514,6 +621,7 @@ private fun LanyardHeroCard(
 /** FLIP: Real interactive 3D tap-to-flip double-sided attendance card. */
 @Composable
 private fun FlipHeroCard(
+    fonts: LookFonts,
     intPart: String,
     fracPart: String?,
     totalAttended: Int,
@@ -548,7 +656,7 @@ private fun FlipHeroCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .lookCard(tier = LookSurfaceTier.HERO, look = ProfileStyle.FLIP)
-                    .padding(16.dp),
+                    .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 16.dp),
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -556,7 +664,7 @@ private fun FlipHeroCard(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = "FRONT · OVERALL",
+                        text = "01/ FRONT · OVERALL",
                         color = TrackerColors.TextMuted,
                         fontSize = 9.sp,
                         fontWeight = FontWeight.Bold,
@@ -565,7 +673,7 @@ private fun FlipHeroCard(
                     )
                     Text(
                         text = "TAP TO FLIP ↻",
-                        color = TrackerColors.TextSecondary,
+                        color = TrackerColors.TextPrimary,
                         fontSize = 9.sp,
                         fontWeight = FontWeight.Bold,
                         fontFamily = FontFamily.Monospace,
@@ -582,20 +690,18 @@ private fun FlipHeroCard(
                             text = intPart,
                             color = TrackerColors.TextPrimary,
                             fontSize = 54.sp,
-                            fontWeight = FontWeight.Bold,
-                            fontFamily = FontFamily.Monospace,
+                            fontWeight = fonts.numberWeight,
+                            fontFamily = fonts.number,
                             lineHeight = 52.sp,
                         )
-                        if (fracPart != null) {
-                            Text(
-                                text = "$fracPart%",
-                                color = statusColor,
-                                fontSize = 22.sp,
-                                fontWeight = FontWeight.Bold,
-                                fontFamily = FontFamily.Monospace,
-                                modifier = Modifier.padding(bottom = 6.dp),
-                            )
-                        }
+                        Text(
+                            text = if (hasData) "${fracPart.orEmpty()}%" else "",
+                            color = statusColor,
+                            fontSize = 22.sp,
+                            fontWeight = FontWeight.Bold,
+                            fontFamily = fonts.number,
+                            modifier = Modifier.padding(bottom = 6.dp),
+                        )
                     }
                     Column(horizontalAlignment = Alignment.End, modifier = Modifier.padding(bottom = 6.dp)) {
                         Text(
@@ -614,10 +720,9 @@ private fun FlipHeroCard(
                     }
                 }
                 Spacer(modifier = Modifier.height(12.dp))
-                HeroProgressTrack(progress = progress, color = statusColor, heightDp = 5f)
+                LookProgressBar(progress = progress, color = statusColor, height = 5.dp, look = ProfileStyle.FLIP)
             }
         } else {
-            // Back side counter-rotated so text reads left-to-right cleanly
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -648,14 +753,14 @@ private fun FlipHeroCard(
                         fontFamily = FontFamily.Monospace,
                     )
                 }
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(18.dp))
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     FlipStat("ATTENDED", if (hasData) "$totalAttended" else "—")
                     FlipStat("MISSED", if (hasData) "${(totalConducted - totalAttended).coerceAtLeast(0)}" else "—")
                     FlipStat("TARGET", "${AppSettings.targetPct.toInt()}%")
                     FlipStat("SKIPS", if (hasData) "$skippable" else "—")
                 }
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(12.dp))
             }
         }
     }
@@ -686,6 +791,7 @@ private fun FlipStat(label: String, value: String) {
 /** WALLET: True C-cutout ticket with dashed tear line, KPI stub row, and Code128 barcode. */
 @Composable
 private fun WalletHeroCard(
+    fonts: LookFonts,
     intPart: String,
     fracPart: String?,
     totalAttended: Int,
@@ -722,21 +828,19 @@ private fun WalletHeroCard(
                         Text(
                             text = intPart,
                             color = TrackerColors.TextPrimary,
-                            fontSize = 48.sp,
-                            fontWeight = FontWeight.Black,
-                            fontFamily = FontFamily.Monospace,
-                            lineHeight = 46.sp,
+                            fontSize = 50.sp,
+                            fontWeight = fonts.numberWeight,
+                            fontFamily = fonts.number,
+                            lineHeight = 48.sp,
                         )
-                        if (fracPart != null) {
-                            Text(
-                                text = "$fracPart%",
-                                color = statusColor,
-                                fontSize = 20.sp,
-                                fontWeight = FontWeight.Bold,
-                                fontFamily = FontFamily.Monospace,
-                                modifier = Modifier.padding(bottom = 5.dp),
-                            )
-                        }
+                        Text(
+                            text = if (hasData) "${fracPart.orEmpty()}%" else "",
+                            color = statusColor,
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.Bold,
+                            fontFamily = fonts.number,
+                            modifier = Modifier.padding(bottom = 5.dp),
+                        )
                     }
                 }
                 Column(horizontalAlignment = Alignment.End) {
@@ -751,10 +855,10 @@ private fun WalletHeroCard(
                     Text(
                         text = if (hasData) "$skippable" else "—",
                         color = if (hasData && skippable > 0) TrackerColors.SafeEmerald else TrackerColors.TextPrimary,
-                        fontSize = 36.sp,
-                        fontWeight = FontWeight.Black,
-                        fontFamily = FontFamily.Monospace,
-                        lineHeight = 36.sp,
+                        fontSize = 38.sp,
+                        fontWeight = fonts.numberWeight,
+                        fontFamily = fonts.number,
+                        lineHeight = 38.sp,
                     )
                     Text(
                         text = "PERIODS",
@@ -765,7 +869,7 @@ private fun WalletHeroCard(
                 }
             }
             Spacer(modifier = Modifier.height(10.dp))
-            HeroProgressTrack(progress = progress, color = statusColor, heightDp = 4f)
+            LookProgressBar(progress = progress, color = statusColor, height = 5.dp, look = ProfileStyle.WALLET)
         }
 
         TicketTearLine(onCenterY = { tearCenterY = it })
@@ -833,9 +937,11 @@ internal fun CompactBarcodeStrip(code: String, modifier: Modifier = Modifier) {
     }
 }
 
-/** HOLO: Device-tilt brushed-titanium foil card with moving silver specular glare. */
+/** HOLO: Device-tilt brushed-titanium foil card with moving silver specular glare & rarity tag. */
 @Composable
 private fun HoloHeroAttendanceCard(
+    fonts: LookFonts,
+    overallPercentage: Double,
     intPart: String,
     fracPart: String?,
     totalAttended: Int,
@@ -850,11 +956,12 @@ private fun HoloHeroAttendanceCard(
     val shape = RoundedCornerShape(20.dp)
     val borderBrush = Brush.linearGradient(
         listOf(
-            if (isLight) Color(0xFF94A3B8) else TitaniumHighlight.copy(alpha = 0.55f),
+            if (isLight) Color(0xFF94A3B8) else TitaniumHighlight.copy(alpha = 0.58f),
             Color.Transparent,
-            if (isLight) Color(0xFF64748B).copy(alpha = 0.45f) else TitaniumSilver.copy(alpha = 0.38f),
+            if (isLight) Color(0xFF64748B).copy(alpha = 0.45f) else TitaniumSilver.copy(alpha = 0.42f),
         ),
     )
+    val rarity = if (hasData) lookStatusLabel(attendanceStatus(overallPercentage).label, ProfileStyle.HOLO) else "SYNC"
 
     Column(
         modifier = Modifier
@@ -875,7 +982,7 @@ private fun HoloHeroAttendanceCard(
                 drawRect(
                     brush = Brush.radialGradient(
                         colors = listOf(
-                            Color.White.copy(alpha = if (isLight) 0.25f else 0.14f),
+                            Color.White.copy(alpha = if (isLight) 0.25f else 0.15f),
                             Color.Transparent,
                         ),
                         center = Offset(gx, gy),
@@ -892,16 +999,17 @@ private fun HoloHeroAttendanceCard(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = "TITANIUM · LIVE",
-                color = TrackerColors.TextMuted,
+                text = "TITANIUM · $rarity",
+                color = TrackerColors.TextSecondary,
                 fontSize = 9.sp,
                 fontWeight = FontWeight.Bold,
                 fontFamily = FontFamily.Monospace,
-                letterSpacing = 1.6.sp,
+                letterSpacing = 1.4.sp,
             )
             Text(
                 text = if (hasData) "SKIP $skippable" else "—",
-                color = TrackerColors.TextSecondary,
+                color = TitaniumHighlight.copy(alpha = if (isLight) 0.85f else 0.9f)
+                    .let { if (isLight) TrackerColors.TextSecondary else it },
                 fontSize = 9.sp,
                 fontWeight = FontWeight.Bold,
                 fontFamily = FontFamily.Monospace,
@@ -917,21 +1025,20 @@ private fun HoloHeroAttendanceCard(
                 Text(
                     text = intPart,
                     color = TrackerColors.TextPrimary,
-                    fontSize = 54.sp,
-                    fontWeight = FontWeight.Bold,
-                    fontFamily = FontFamily.SansSerif,
+                    fontSize = 56.sp,
+                    fontWeight = fonts.numberWeight,
+                    fontFamily = fonts.number,
                     lineHeight = 52.sp,
+                    letterSpacing = (-1.5).sp,
                 )
-                if (fracPart != null) {
-                    Text(
-                        text = "$fracPart%",
-                        color = statusColor,
-                        fontSize = 23.sp,
-                        fontWeight = FontWeight.Bold,
-                        fontFamily = FontFamily.SansSerif,
-                        modifier = Modifier.padding(bottom = 6.dp),
-                    )
-                }
+                Text(
+                    text = if (hasData) "${fracPart.orEmpty()}%" else "",
+                    color = statusColor,
+                    fontSize = 23.sp,
+                    fontWeight = FontWeight.Bold,
+                    fontFamily = fonts.number,
+                    modifier = Modifier.padding(bottom = 6.dp),
+                )
             }
             Column(horizontalAlignment = Alignment.End, modifier = Modifier.padding(bottom = 6.dp)) {
                 Text(
@@ -950,27 +1057,14 @@ private fun HoloHeroAttendanceCard(
             }
         }
         Spacer(modifier = Modifier.height(12.dp))
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(5.dp)
-                .clip(CircleShape)
-                .background(TrackerColors.SurfaceElevated),
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth(progress)
-                    .height(5.dp)
-                    .clip(CircleShape)
-                    .background(Brush.horizontalGradient(listOf(TitaniumSilver, TrackerColors.PrimaryWhite))),
-            )
-        }
+        LookProgressBar(progress = progress, color = statusColor, height = 5.dp, look = ProfileStyle.HOLO)
     }
 }
 
-/** POSTER: Oversized 72sp Swiss editorial card with inverted `01 / LIVE` tag & crisp rule. */
+/** POSTER: True Anton condensed Swiss print hero with inverted `01 / LIVE` & `SKIP XX` stamps. */
 @Composable
 private fun PosterHeroCard(
+    fonts: LookFonts,
     overallPercentage: Double,
     intPart: String,
     fracPart: String?,
@@ -1017,23 +1111,22 @@ private fun PosterHeroCard(
                 letterSpacing = 1.sp,
             )
         }
-        Spacer(modifier = Modifier.height(6.dp))
+        Spacer(modifier = Modifier.height(8.dp))
         Row(verticalAlignment = Alignment.Bottom) {
             Text(
                 text = intPart,
                 color = TrackerColors.TextPrimary,
-                fontSize = 74.sp,
-                fontWeight = FontWeight.Black,
-                fontFamily = FontFamily.SansSerif,
-                letterSpacing = (-2.5).sp,
-                lineHeight = 70.sp,
+                fontSize = 84.sp,
+                fontWeight = fonts.numberWeight,
+                fontFamily = fonts.number,
+                lineHeight = 76.sp,
             )
             Text(
-                text = if (fracPart != null) "$fracPart%" else "%",
+                text = if (hasData) "${fracPart.orEmpty()}%" else "",
                 color = TrackerColors.TextPrimary,
-                fontSize = 30.sp,
-                fontWeight = FontWeight.Black,
-                fontFamily = FontFamily.SansSerif,
+                fontSize = 36.sp,
+                fontWeight = fonts.numberWeight,
+                fontFamily = fonts.number,
                 modifier = Modifier.padding(bottom = 10.dp),
             )
         }
@@ -1044,7 +1137,7 @@ private fun PosterHeroCard(
                 .height(1.5.dp)
                 .background(TrackerColors.HairlineBorderLight),
         )
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(10.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
