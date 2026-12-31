@@ -7,12 +7,12 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
-import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -43,6 +43,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -83,6 +84,8 @@ fun ExpressiveFloatingPillNavBar(
 ) {
     val tabs = MainNavTab.entries
     val selectedIndex = selectedTab.ordinal
+    val currentSelectedTab by rememberUpdatedState(selectedTab)
+    val currentOnTabSelected by rememberUpdatedState(onTabSelected)
     val density = LocalDensity.current
     val haptics = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
@@ -119,7 +122,7 @@ fun ExpressiveFloatingPillNavBar(
                 if (AppSettings.motionEnabled) {
                     pillOffsetPx.animateTo(
                         targetValue = target,
-                        animationSpec = spring(dampingRatio = 0.84f, stiffness = 400f)
+                        animationSpec = spring(dampingRatio = 0.86f, stiffness = 340f)
                     )
                 } else {
                     pillOffsetPx.snapTo(target)
@@ -270,7 +273,7 @@ fun ExpressiveFloatingPillNavBar(
                                             if (AppSettings.motionEnabled) {
                                                 rubberBandPx.animateTo(
                                                     0f,
-                                                    spring(dampingRatio = 0.65f, stiffness = 420f)
+                                                    spring(dampingRatio = 0.72f, stiffness = 380f)
                                                 )
                                             } else {
                                                 rubberBandPx.snapTo(0f)
@@ -280,24 +283,25 @@ fun ExpressiveFloatingPillNavBar(
                                             if (AppSettings.motionEnabled) {
                                                 pillOffsetPx.animateTo(
                                                     slotPx * targetIdx,
-                                                    spring(dampingRatio = 0.76f, stiffness = 420f)
+                                                    spring(dampingRatio = 0.82f, stiffness = 360f)
                                                 )
                                             } else {
                                                 pillOffsetPx.snapTo(slotPx * targetIdx)
                                             }
                                         }
-                                        if (targetTab != selectedTab) {
+                                        if (targetTab != currentSelectedTab) {
                                             haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                            onTabSelected(targetTab)
+                                            currentOnTabSelected(targetTab)
                                         }
                                     },
                                     onDragCancel = {
+                                        val fallbackIdx = currentSelectedTab.ordinal
                                         isScrubbing = false
                                         scope.launch {
                                             rubberBandPx.animateTo(0f, motionSpring())
                                         }
                                         scope.launch {
-                                            pillOffsetPx.animateTo(slotPx * selectedIndex, motionSpring())
+                                            pillOffsetPx.animateTo(slotPx * fallbackIdx, motionSpring())
                                         }
                                     }
                                 )
@@ -332,7 +336,7 @@ fun ExpressiveFloatingPillNavBar(
                                         isActive -> TrackerColors.PrimaryWhite
                                         else -> TrackerColors.TextMuted
                                     },
-                                    animationSpec = motionTween(Motion.Fast),
+                                    animationSpec = motionTween(180, easing = FastOutSlowInEasing),
                                     label = "navTabColor-${tab.name}"
                                 )
                                 val iconScale by animateFloatAsState(
@@ -341,7 +345,7 @@ fun ExpressiveFloatingPillNavBar(
                                         isActive -> 1f
                                         else -> 0.94f
                                     },
-                                    animationSpec = motionSpring(dampingRatio = 0.72f, stiffness = 460f),
+                                    animationSpec = motionSpring(dampingRatio = 0.78f, stiffness = 380f),
                                     label = "navIconScale-${tab.name}"
                                 )
                                 val tabInteraction = remember { MutableInteractionSource() }
@@ -366,18 +370,21 @@ fun ExpressiveFloatingPillNavBar(
                                         ) { onTabSelected(tab) },
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    // While scrubbing: show crisp magnified icons across all tabs so the pill glides cleanly.
-                                    // At rest: unselected = icon, selected = full label.
+                                    // Smooth fade + gentle scale crossfade without width-layout thrashing.
                                     val showLabel = isActive && !isScrubbing
                                     androidx.compose.animation.AnimatedVisibility(
                                         visible = !showLabel,
-                                        enter = fadeIn(animationSpec = tween(110)) + expandHorizontally(
-                                            animationSpec = spring(dampingRatio = 0.88f, stiffness = 420f),
-                                            expandFrom = Alignment.CenterHorizontally
+                                        enter = fadeIn(
+                                            animationSpec = motionTween(160, easing = FastOutSlowInEasing)
+                                        ) + scaleIn(
+                                            initialScale = 0.78f,
+                                            animationSpec = motionTween(160, easing = FastOutSlowInEasing)
                                         ),
-                                        exit = fadeOut(animationSpec = tween(70)) + shrinkHorizontally(
-                                            animationSpec = spring(dampingRatio = 0.88f, stiffness = 420f),
-                                            shrinkTowards = Alignment.CenterHorizontally
+                                        exit = fadeOut(
+                                            animationSpec = motionTween(110, easing = FastOutSlowInEasing)
+                                        ) + scaleOut(
+                                            targetScale = 0.78f,
+                                            animationSpec = motionTween(110, easing = FastOutSlowInEasing)
                                         )
                                     ) {
                                         NavTabIcon(tab = tab, color = contentColor, scale = iconScale)
@@ -386,16 +393,16 @@ fun ExpressiveFloatingPillNavBar(
                                     androidx.compose.animation.AnimatedVisibility(
                                         visible = showLabel,
                                         enter = fadeIn(
-                                            animationSpec = tween(150, delayMillis = 60)
-                                        ) + expandHorizontally(
-                                            animationSpec = spring(dampingRatio = 0.88f, stiffness = 380f),
-                                            expandFrom = Alignment.CenterHorizontally
+                                            animationSpec = motionTween(190, delayMillis = 40, easing = FastOutSlowInEasing)
+                                        ) + scaleIn(
+                                            initialScale = 0.86f,
+                                            animationSpec = motionTween(190, delayMillis = 40, easing = FastOutSlowInEasing)
                                         ),
                                         exit = fadeOut(
-                                            animationSpec = tween(70)
-                                        ) + shrinkHorizontally(
-                                            animationSpec = spring(dampingRatio = 0.88f, stiffness = 380f),
-                                            shrinkTowards = Alignment.CenterHorizontally
+                                            animationSpec = motionTween(95, easing = FastOutSlowInEasing)
+                                        ) + scaleOut(
+                                            targetScale = 0.86f,
+                                            animationSpec = motionTween(95, easing = FastOutSlowInEasing)
                                         )
                                     ) {
                                         Text(
