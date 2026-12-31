@@ -35,12 +35,16 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
@@ -90,45 +94,183 @@ fun LoginScreen(
             .padding(horizontal = 24.dp),
         verticalArrangement = Arrangement.Center
     ) {
-        Spacer(modifier = Modifier.height(80.dp))
+        Spacer(modifier = Modifier.height(if (look == ProfileStyle.COVER) 24.dp else 64.dp))
 
-        // Wordmark lockup
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = "VIIT",
-                color = TrackerColors.TextPrimary,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Black,
-                fontFamily = FontFamily.Monospace,
-                letterSpacing = 5.sp
-            )
-            Spacer(modifier = Modifier.width(10.dp))
-            Box(
-                modifier = Modifier
-                    .width(1.dp)
-                    .height(15.dp)
-                    .background(TrackerColors.HairlineBorderLight)
-            )
-            Spacer(modifier = Modifier.width(10.dp))
-            Text(
-                text = "tracker",
-                color = TrackerColors.TextSubtle,
-                fontSize = 12.sp,
-                fontFamily = FontFamily.SansSerif,
-                modifier = Modifier.padding(bottom = 1.dp)
-            )
+        // Distinct hero lockup matching each active app look
+        when (look) {
+            ProfileStyle.CLASSIC -> {
+                Text(
+                    text = "●  VIGNAN'S IIT",
+                    color = TrackerColors.SafeEmerald,
+                    fontSize = 9.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    fontFamily = FontFamily.Monospace,
+                    letterSpacing = 1.6.sp
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = "Attendance\nLedger",
+                    color = TrackerColors.TextPrimary,
+                    fontSize = 44.sp,
+                    fontWeight = FontWeight.Normal,
+                    fontFamily = FontFamily.Serif,
+                    lineHeight = 44.sp
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = "Portal attendance, safe skips & register — offline-first.",
+                    color = TrackerColors.TextMuted,
+                    fontSize = 12.sp,
+                    fontFamily = FontFamily.SansSerif
+                )
+            }
+            ProfileStyle.COVER -> {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(26.dp))
+                        .background(Brush.verticalGradient(listOf(Color(0xFF1F232A), Color(0xFF111317))))
+                        .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(26.dp))
+                        .padding(horizontal = 20.dp, vertical = 28.dp)
+                ) {
+                    Text(
+                        text = "●  SAFE-BUNK COMPANION",
+                        color = Color.White.copy(alpha = 0.65f),
+                        fontSize = 9.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = FontFamily.Monospace,
+                        letterSpacing = 1.6.sp
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Text(
+                        text = "Know before\nyou skip.",
+                        color = Color(0xFFF4F4F5),
+                        fontSize = 36.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = FontFamily.SansSerif,
+                        lineHeight = 36.sp,
+                        letterSpacing = (-1.2).sp
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = "Your VIIT portal, rebuilt for speed.",
+                        color = Color.White.copy(alpha = 0.62f),
+                        fontSize = 12.sp,
+                        fontFamily = FontFamily.SansSerif
+                    )
+                }
+            }
+            ProfileStyle.WALLET -> {
+                var tearCenterY by remember { mutableStateOf(-1f) }
+                val ticketShape = remember {
+                    TicketCardShape(cornerRadius = 18.dp, notchRadius = 10.dp, notchY = { tearCenterY })
+                }
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(ticketShape)
+                        .background(TrackerColors.SurfaceCard)
+                        .border(1.dp, TrackerColors.HairlineBorderLight, ticketShape)
+                ) {
+                    Column(modifier = Modifier.padding(18.dp)) {
+                        Text(
+                            text = "BOARDING PASS · PORTAL",
+                            color = TrackerColors.TextMuted,
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.Bold,
+                            fontFamily = FontFamily.Monospace,
+                            letterSpacing = 1.5.sp
+                        )
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column {
+                                Text("VIIT", color = TrackerColors.TextPrimary, fontSize = 30.sp, fontWeight = FontWeight.Black, fontFamily = FontFamily.SansSerif)
+                                Text("CAMPUS", color = TrackerColors.TextMuted, fontSize = 9.sp, fontFamily = FontFamily.Monospace)
+                            }
+                            Text("─────▸", color = TrackerColors.TextMuted, fontSize = 14.sp, fontFamily = FontFamily.Monospace)
+                            Column(horizontalAlignment = Alignment.End) {
+                                Text("${AppSettings.targetPct.toInt()}%", color = TrackerColors.TextPrimary, fontSize = 30.sp, fontWeight = FontWeight.Black, fontFamily = FontFamily.SansSerif)
+                                Text("TARGET", color = TrackerColors.TextMuted, fontSize = 9.sp, fontFamily = FontFamily.Monospace)
+                            }
+                        }
+                    }
+                    TicketTearLine(onCenterY = { tearCenterY = it })
+                    CompactBarcodeStrip(
+                        code = "VIIT-TRACKER",
+                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp)
+                    )
+                }
+            }
+            ProfileStyle.POSTER -> {
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(2.dp))
+                        .background(TrackerColors.PrimaryWhite)
+                        .padding(horizontal = 8.dp, vertical = 3.dp)
+                ) {
+                    Text(
+                        text = "VIIT · UNOFFICIAL",
+                        color = TrackerColors.PureBlack,
+                        fontSize = 9.5.sp,
+                        fontWeight = FontWeight.Black,
+                        fontFamily = FontFamily.Monospace,
+                        letterSpacing = 0.8.sp
+                    )
+                }
+                Spacer(modifier = Modifier.height(10.dp))
+                Text(
+                    text = "TRACK\nEVERY\nCLASS.",
+                    color = TrackerColors.TextPrimary,
+                    fontSize = 54.sp,
+                    fontWeight = FontWeight.Black,
+                    fontFamily = FontFamily.SansSerif,
+                    lineHeight = 48.sp,
+                    letterSpacing = (-2).sp
+                )
+            }
+            else -> {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = "VIIT",
+                        color = TrackerColors.TextPrimary,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Black,
+                        fontFamily = FontFamily.Monospace,
+                        letterSpacing = 5.sp
+                    )
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Box(
+                        modifier = Modifier
+                            .width(1.dp)
+                            .height(15.dp)
+                            .background(TrackerColors.HairlineBorderLight)
+                    )
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Text(
+                        text = "tracker",
+                        color = TrackerColors.TextSubtle,
+                        fontSize = 12.sp,
+                        fontFamily = FontFamily.SansSerif,
+                        modifier = Modifier.padding(bottom = 1.dp)
+                    )
+                }
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = "ATTENDANCE PORTAL",
+                    color = TrackerColors.TextMuted,
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.Bold,
+                    fontFamily = FontFamily.Monospace,
+                    letterSpacing = 2.sp
+                )
+            }
         }
-        Spacer(modifier = Modifier.height(6.dp))
-        Text(
-            text = "ATTENDANCE PORTAL",
-            color = TrackerColors.TextMuted,
-            fontSize = 9.sp,
-            fontWeight = FontWeight.Bold,
-            fontFamily = FontFamily.Monospace,
-            letterSpacing = 2.sp
-        )
 
-        Spacer(modifier = Modifier.height(34.dp))
+        Spacer(modifier = Modifier.height(26.dp))
 
         // Sign-in form styled with the active app look
         LookFeatureCard(
