@@ -139,12 +139,13 @@ fun LoginScreen(
             Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
             // Inline Error
             if (!errorMessage.isNullOrBlank()) {
+                val errShape = RoundedCornerShape(lookSpecOf(LocalAppLook.current).chipRadius)
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(6.dp))
+                        .clip(errShape)
                         .background(TrackerColors.DangerRoseSubtle)
-                        .border(1.dp, TrackerColors.DangerRose.copy(alpha = 0.25f), RoundedCornerShape(6.dp))
+                        .border(1.dp, TrackerColors.DangerRose.copy(alpha = 0.25f), errShape)
                         .padding(horizontal = 14.dp, vertical = 11.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
