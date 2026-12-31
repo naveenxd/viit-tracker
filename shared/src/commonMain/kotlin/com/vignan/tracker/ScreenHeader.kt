@@ -92,10 +92,14 @@ fun ScreenHeader(
                 Text(
                     text = if (spec.isSharpEditorial) title.uppercase() else title,
                     color = TrackerColors.TextPrimary,
-                    fontSize = if (spec.isSharpEditorial) 20.sp else 17.sp,
-                    fontWeight = if (spec.isSharpEditorial) FontWeight.Black else FontWeight.Bold,
-                    fontFamily = FontFamily.SansSerif,
-                    letterSpacing = if (spec.isSharpEditorial) (-0.5).sp else 0.sp,
+                    fontSize = when {
+                        spec.isSharpEditorial -> 20.sp
+                        look == ProfileStyle.CLASSIC -> 20.sp
+                        else -> 18.sp
+                    },
+                    fontWeight = spec.displayWeight,
+                    fontFamily = spec.displayFont,
+                    letterSpacing = spec.displayTracking.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false)
