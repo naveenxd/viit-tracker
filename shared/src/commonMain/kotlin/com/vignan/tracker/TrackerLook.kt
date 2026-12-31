@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -409,14 +410,25 @@ internal fun Modifier.lookCard(
 
     return when (look) {
         ProfileStyle.COVER -> {
-            val borderColor = if (tier == LookSurfaceTier.HERO) TrackerColors.HairlineBorderLight else TrackerColors.HairlineBorder
-            val base = this.clip(shape).background(bg)
-            val textured = when (tier) {
-                LookSurfaceTier.HERO -> base.diagonalHatch(TrackerColors.HairlineBorderLight.copy(alpha = 0.65f), 14.dp)
-                LookSurfaceTier.STANDARD -> base.diagonalHatch(TrackerColors.HairlineBorder.copy(alpha = 0.55f), 16.dp)
-                LookSurfaceTier.INSET -> base
+            // Quiet cinematic charcoal: soft elevated edge, NO noisy hatch lines.
+            val borderColor = if (tier == LookSurfaceTier.HERO) {
+                TrackerColors.HairlineBorderLight
+            } else {
+                TrackerColors.HairlineBorder
             }
-            textured.border(1.dp, borderColor, shape)
+            val topHighlight = if (isLight) Color.White.copy(alpha = 0.7f) else Color.White.copy(alpha = 0.08f)
+            this
+                .clip(shape)
+                .background(bg)
+                .drawBehind {
+                    drawLine(
+                        color = topHighlight,
+                        start = Offset(radius.toPx() * 0.6f, 1f),
+                        end = Offset(size.width - radius.toPx() * 0.6f, 1f),
+                        strokeWidth = 1.5f,
+                    )
+                }
+                .border(1.dp, borderColor, shape)
         }
 
         ProfileStyle.LANYARD -> this
@@ -424,16 +436,11 @@ internal fun Modifier.lookCard(
             .background(bg)
             .drawBehind {
                 if (tier != LookSurfaceTier.INSET) {
-                    // Top-edge badge highlight + subtle lanyard collar band.
+                    // Crisp inverted campus-ID top rail + punch-slot hint at center.
+                    val barH = if (tier == LookSurfaceTier.HERO) 6.dp.toPx() else 4.dp.toPx()
                     drawRect(
-                        color = TrackerColors.PrimaryWhite.copy(alpha = if (isLight) 0.35f else 0.05f),
-                        size = Size(size.width, 5.dp.toPx()),
-                    )
-                    drawLine(
-                        color = TrackerColors.PrimaryWhite.copy(alpha = if (isLight) 0.65f else 0.16f),
-                        start = Offset(radius.toPx() * 0.45f, 1.5f),
-                        end = Offset(size.width - radius.toPx() * 0.45f, 1.5f),
-                        strokeWidth = 3f,
+                        color = TrackerColors.PrimaryWhite,
+                        size = Size(size.width, barH),
                     )
                 }
             }
@@ -441,14 +448,14 @@ internal fun Modifier.lookCard(
 
         ProfileStyle.FLIP -> {
             val borderColor = TrackerColors.HairlineBorderLight
-            val stripeColor = TrackerColors.PureBlack.copy(alpha = if (isLight) 0.08f else 0.55f)
-            val cornerAccent = TrackerColors.PrimaryWhite.copy(alpha = if (tier == LookSurfaceTier.HERO) 0.24f else 0.14f)
+            val stripeColor = if (isLight) Color(0xFF1A1D22).copy(alpha = 0.14f) else Color(0xFF000000).copy(alpha = 0.72f)
+            val cornerAccent = TrackerColors.PrimaryWhite.copy(alpha = if (tier == LookSurfaceTier.HERO) 0.42f else 0.24f)
             this
                 .clip(shape)
                 .background(bg)
                 .drawBehind {
                     if (tier != LookSurfaceTier.INSET) {
-                        // Top smart-card magnetic strip + top-right flip-corner fold.
+                        // Top smart-card magnetic strip + visible top-right flip-corner fold.
                         val stripH = 5.dp.toPx()
                         drawRect(color = stripeColor, size = Size(size.width, stripH))
                         drawLine(
@@ -457,7 +464,7 @@ internal fun Modifier.lookCard(
                             end = Offset(size.width, stripH),
                             strokeWidth = 1f,
                         )
-                        val foldSize = 14.dp.toPx()
+                        val foldSize = 16.dp.toPx()
                         val fold = Path().apply {
                             moveTo(size.width - foldSize, 0f)
                             lineTo(size.width, 0f)
@@ -475,45 +482,50 @@ internal fun Modifier.lookCard(
             .background(bg)
             .drawBehind {
                 if (tier != LookSurfaceTier.INSET) {
-                    // Crisp ticket-stub vertical perforation strip on the left.
-                    val x = 9.dp.toPx()
+                    // Clean ticket corner-stub rule at bottom edge (zero risk of crossing text!).
+                    val y = size.height - 4.dp.toPx()
                     drawLine(
-                        color = TrackerColors.HairlineBorderLight,
-                        start = Offset(x, 12.dp.toPx()),
-                        end = Offset(x, (size.height - 12.dp.toPx()).coerceAtLeast(12.dp.toPx())),
-                        strokeWidth = 2f,
-                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 6f)),
+                        color = TrackerColors.HairlineBorderLight.copy(alpha = 0.55f),
+                        start = Offset(14.dp.toPx(), y),
+                        end = Offset(size.width - 14.dp.toPx(), y),
+                        strokeWidth = 1.5f,
+                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 7f)),
                     )
                 }
             }
             .border(1.dp, TrackerColors.HairlineBorderLight, shape)
 
         ProfileStyle.HOLO -> {
-            val borderColor = if (isLight) TitaniumBorderLight else TitaniumBorderDark
-            val specularColor = if (isLight) Color.White.copy(alpha = 0.90f) else TitaniumHighlight.copy(alpha = 0.28f)
+            val foilBrush = Brush.linearGradient(
+                listOf(
+                    if (isLight) Color(0xFF94A3B8) else TitaniumHighlight.copy(alpha = 0.55f),
+                    if (isLight) Color(0xFFCBD5E1).copy(alpha = 0.45f) else Color.White.copy(alpha = 0.08f),
+                    if (isLight) Color(0xFF64748B).copy(alpha = 0.45f) else TitaniumSilver.copy(alpha = 0.40f),
+                ),
+            )
+            val sheenAlpha = if (isLight) 0.16f else 0.07f
             this
                 .clip(shape)
                 .background(bg)
-                .drawBehind {
-                    drawLine(
-                        brush = Brush.horizontalGradient(
-                            listOf(Color.Transparent, specularColor, TitaniumSilver.copy(alpha = 0.26f), Color.Transparent)
+                .drawWithCache {
+                    val sheen = Brush.linearGradient(
+                        listOf(
+                            Color.White.copy(alpha = sheenAlpha),
+                            Color.Transparent,
+                            TitaniumSilver.copy(alpha = sheenAlpha * 0.65f),
+                            Color.Transparent,
                         ),
-                        start = Offset(0f, 1.5f),
-                        end = Offset(size.width, 1.5f),
-                        strokeWidth = 2f,
+                        start = Offset.Zero,
+                        end = Offset(size.width, size.height),
                     )
+                    onDrawBehind { drawRect(sheen) }
                 }
-                .border(1.dp, borderColor, shape)
+                .border(1.1.dp, foilBrush, shape)
         }
 
         ProfileStyle.POSTER -> {
-            val borderColor = if (tier == LookSurfaceTier.HERO) {
-                TrackerColors.HairlineBorderLight
-            } else {
-                TrackerColors.HairlineBorder
-            }
-            val borderWidth = if (tier == LookSurfaceTier.HERO) spec.cardBorderWidth else 1.dp
+            val borderColor = TrackerColors.HairlineBorderLight
+            val borderWidth = if (tier == LookSurfaceTier.INSET) 1.dp else spec.cardBorderWidth
             this
                 .clip(shape)
                 .background(bg)
@@ -678,7 +690,6 @@ internal fun LookFeatureCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(Brush.linearGradient(listOf(TrackerColors.SurfaceElevated, TrackerColors.SurfaceCard)))
-                    .diagonalHatch(TrackerColors.HairlineBorderLight)
                     .padding(horizontal = 18.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -738,5 +749,276 @@ internal fun LookFeatureCard(
             modifier = modifier.fillMaxWidth().lookCard(tier = LookSurfaceTier.HERO, look = look).padding(16.dp),
             content = content,
         )
+    }
+}
+
+// ============================================================================
+// Look-aware micro-primitives shared by EVERY screen & secondary card
+// ============================================================================
+
+/**
+ * Tiny structural index stamp: solid inverted `02` box in Poster, mono rail
+ * label in Wallet/Flip, titanium rarity/tag in Holo, and silent in Classic.
+ */
+@Composable
+internal fun LookIndexTag(
+    index: String,
+    look: ProfileStyle = LocalAppLook.current,
+) {
+    when (look) {
+        ProfileStyle.POSTER -> {
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(2.dp))
+                    .background(TrackerColors.PrimaryWhite)
+                    .padding(horizontal = 5.dp, vertical = 2.dp),
+            ) {
+                Text(
+                    text = index,
+                    color = TrackerColors.PureBlack,
+                    fontSize = 8.5.sp,
+                    fontWeight = FontWeight.Black,
+                    fontFamily = FontFamily.Monospace,
+                    letterSpacing = 0.6.sp,
+                )
+            }
+            Spacer(modifier = Modifier.width(6.dp))
+        }
+        ProfileStyle.HOLO -> {
+            Text(
+                text = "[$index]",
+                color = TrackerColors.TextSubtle,
+                fontSize = 8.5.sp,
+                fontWeight = FontWeight.Bold,
+                fontFamily = FontFamily.Monospace,
+            )
+            Spacer(modifier = Modifier.width(5.dp))
+        }
+        ProfileStyle.FLIP -> {
+            Text(
+                text = "$index/",
+                color = TrackerColors.TextMuted,
+                fontSize = 8.5.sp,
+                fontWeight = FontWeight.Bold,
+                fontFamily = FontFamily.Monospace,
+            )
+            Spacer(modifier = Modifier.width(4.dp))
+        }
+        else -> Unit
+    }
+}
+
+/** Look-aware progress bar used on Hero, Report, Drill-down, and cards. */
+@Composable
+internal fun LookProgressBar(
+    progress: Float,
+    color: Color,
+    modifier: Modifier = Modifier,
+    height: Dp = 5.dp,
+    look: ProfileStyle = LocalAppLook.current,
+) {
+    val clamped = progress.coerceIn(0f, 1f)
+    val trackShape = when (look) {
+        ProfileStyle.POSTER -> RoundedCornerShape(1.dp)
+        ProfileStyle.WALLET -> RoundedCornerShape(3.dp)
+        ProfileStyle.LANYARD -> RoundedCornerShape(4.dp)
+        else -> CircleShape
+    }
+    val barHeight = when (look) {
+        ProfileStyle.POSTER -> (height + 2.dp).coerceAtLeast(6.dp)
+        ProfileStyle.LANYARD -> (height + 1.dp).coerceAtLeast(5.dp)
+        else -> height
+    }
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(barHeight)
+            .clip(trackShape)
+            .background(
+                when (look) {
+                    ProfileStyle.POSTER -> TrackerColors.SurfaceElevated
+                    ProfileStyle.HOLO -> TrackerColors.SurfaceElevated
+                    else -> TrackerColors.HairlineBorderLight.copy(alpha = 0.65f)
+                }
+            )
+            .then(
+                if (look == ProfileStyle.POSTER) {
+                    Modifier.border(1.dp, TrackerColors.HairlineBorderLight, trackShape)
+                } else {
+                    Modifier
+                }
+            ),
+    ) {
+        val fillModifier = Modifier
+            .fillMaxWidth(clamped)
+            .height(barHeight)
+            .clip(trackShape)
+        Box(
+            modifier = when (look) {
+                ProfileStyle.HOLO -> fillModifier.background(
+                    Brush.horizontalGradient(listOf(TitaniumSilver, TrackerColors.PrimaryWhite))
+                )
+                ProfileStyle.LANYARD -> fillModifier.background(TrackerColors.PrimaryWhite)
+                ProfileStyle.POSTER -> fillModifier.background(TrackerColors.PrimaryWhite)
+                else -> fillModifier.background(color)
+            },
+        )
+    }
+}
+
+/** Rarity/status prefix for badges across Home, Report, Drill-down, and Widget. */
+internal fun lookStatusLabel(
+    baseLabel: String,
+    look: ProfileStyle,
+): String = when (look) {
+    ProfileStyle.HOLO -> when (baseLabel.uppercase()) {
+        "SAFE" -> "SSR · SAFE"
+        "BORDERLINE", "BORDER" -> "SR · BORDER"
+        "DANGER", "CRITICAL", "AT RISK" -> "RISK · $baseLabel"
+        else -> baseLabel
+    }
+    ProfileStyle.POSTER -> baseLabel.uppercase()
+    else -> baseLabel
+}
+
+/** Consistent card section title styled according to the active look. */
+@Composable
+internal fun LookCardTitle(
+    text: String,
+    index: String? = null,
+    modifier: Modifier = Modifier,
+    look: ProfileStyle = LocalAppLook.current,
+) {
+    val fonts = rememberLookFonts(look)
+    Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
+        if (index != null) LookIndexTag(index = index, look = look)
+        Text(
+            text = when (look) {
+                ProfileStyle.POSTER, ProfileStyle.WALLET, ProfileStyle.LANYARD -> text.uppercase()
+                else -> text
+            },
+            color = when (look) {
+                ProfileStyle.WALLET, ProfileStyle.LANYARD -> TrackerColors.TextSecondary
+                ProfileStyle.POSTER -> TrackerColors.TextPrimary
+                else -> TrackerColors.TextPrimary
+            },
+            fontSize = when (look) {
+                ProfileStyle.POSTER -> 12.sp
+                ProfileStyle.WALLET, ProfileStyle.LANYARD -> 10.sp
+                else -> 12.sp
+            },
+            fontWeight = when (look) {
+                ProfileStyle.POSTER -> FontWeight.Normal
+                ProfileStyle.WALLET, ProfileStyle.LANYARD -> FontWeight.Black
+                else -> FontWeight.Bold
+            },
+            fontFamily = when (look) {
+                ProfileStyle.POSTER -> fonts.display
+                ProfileStyle.WALLET, ProfileStyle.LANYARD -> FontFamily.Monospace
+                ProfileStyle.COVER, ProfileStyle.FLIP, ProfileStyle.HOLO -> fonts.display
+                ProfileStyle.CLASSIC -> FontFamily.SansSerif
+            },
+            letterSpacing = when (look) {
+                ProfileStyle.POSTER -> 0.6.sp
+                ProfileStyle.WALLET, ProfileStyle.LANYARD -> 1.1.sp
+                else -> 0.sp
+            },
+            maxLines = 1,
+        )
+    }
+}
+
+/** Look-aware section card with optional inverted Lanyard band or Wallet stub header. */
+@Composable
+internal fun LookStyledPanel(
+    title: String,
+    modifier: Modifier = Modifier,
+    index: String? = null,
+    trailing: (@Composable () -> Unit)? = null,
+    look: ProfileStyle = LocalAppLook.current,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    when (look) {
+        ProfileStyle.LANYARD -> Column(
+            modifier = modifier.lookCard(tier = LookSurfaceTier.STANDARD, look = look),
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(TrackerColors.PrimaryWhite)
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = title.uppercase(),
+                    color = TrackerColors.PureBlack,
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.Black,
+                    fontFamily = FontFamily.Monospace,
+                    letterSpacing = 1.sp,
+                    maxLines = 1,
+                    modifier = Modifier.weight(1f),
+                )
+                trailing?.invoke()
+            }
+            Column(modifier = Modifier.padding(14.dp), content = content)
+        }
+
+        ProfileStyle.WALLET -> Column(
+            modifier = modifier
+                .lookCard(tier = LookSurfaceTier.STANDARD, look = look),
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(TrackerColors.SurfaceElevated.copy(alpha = 0.65f))
+                    .padding(horizontal = 14.dp, vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = title.uppercase(),
+                    color = TrackerColors.TextSecondary,
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.Black,
+                    fontFamily = FontFamily.Monospace,
+                    letterSpacing = 1.1.sp,
+                    maxLines = 1,
+                    modifier = Modifier.weight(1f),
+                )
+                trailing?.invoke()
+            }
+            val dash = TrackerColors.HairlineBorderLight
+            Canvas(modifier = Modifier.fillMaxWidth().height(1.5.dp)) {
+                drawLine(
+                    dash,
+                    Offset(0f, size.height / 2f),
+                    Offset(size.width, size.height / 2f),
+                    strokeWidth = 1.5f,
+                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 7f)),
+                )
+            }
+            Column(modifier = Modifier.padding(14.dp), content = content)
+        }
+
+        else -> Column(
+            modifier = modifier
+                .lookCard(tier = LookSurfaceTier.STANDARD, look = look)
+                .padding(14.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                LookCardTitle(
+                    text = title,
+                    index = index,
+                    modifier = Modifier.weight(1f),
+                    look = look,
+                )
+                trailing?.invoke()
+            }
+            Spacer(modifier = Modifier.height(10.dp))
+            content()
+        }
     }
 }
