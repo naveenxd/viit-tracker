@@ -162,7 +162,7 @@ internal object WidgetLookRenderer {
         val sheen = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             shader = LinearGradient(
                 rect.left, rect.top, rect.right, rect.bottom,
-                intArrayOf(0x165EEAD4, Color.TRANSPARENT, 0x14CBD2DC, Color.TRANSPARENT),
+                intArrayOf(0x16E2E8F0, Color.TRANSPARENT, 0x14CBD5E1, Color.TRANSPARENT),
                 null,
                 Shader.TileMode.CLAMP,
             )
@@ -174,7 +174,7 @@ internal object WidgetLookRenderer {
             strokeWidth = 1f * px
             shader = LinearGradient(
                 rect.left, rect.top, rect.right, rect.bottom,
-                intArrayOf(0xFF4A5A6A.toInt(), 0xFF3E6B6B.toInt(), 0xFF2D3846.toInt()),
+                intArrayOf(0xFF475569.toInt(), 0xFF64748B.toInt(), 0xFF2E3644.toInt()),
                 null,
                 Shader.TileMode.CLAMP,
             )
