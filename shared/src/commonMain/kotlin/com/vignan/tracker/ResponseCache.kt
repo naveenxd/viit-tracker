@@ -25,6 +25,26 @@ data class ReportQuery(
         }
 }
 
+/** Cached attendance report payload alongside the epoch timestamp it was fetched at. */
+data class CachedReportEntry(
+    val response: AttendanceReportResponse,
+    val fetchedAtMs: Long,
+)
+
+/**
+ * True while a cached report is still inside [ttlMs]. Returns false for missing
+ * timestamps or extreme future clock skew so the UI safely refreshes.
+ */
+internal fun isReportCacheFresh(
+    fetchedAtMs: Long?,
+    nowMs: Long = System.currentTimeMillis(),
+    ttlMs: Long = ResponseCache.REPORT_FRESH_TTL_MS,
+): Boolean {
+    if (fetchedAtMs == null || fetchedAtMs <= 0L) return false
+    val ageMs = nowMs - fetchedAtMs
+    return ageMs in 0L..ttlMs
+}
+
 /**
  * Durable cache for endpoint payloads that are not part of the live snapshot.
  *
@@ -38,22 +58,58 @@ object ResponseCache {
     private const val REGISTER_KEY = "register_v1"
     private const val PROFILE_KEY = "profile_v1"
 
+    /** Reports within 10 minutes are served straight from cache unless the user forces a refresh. */
+    const val REPORT_FRESH_TTL_MS = 10L * 60L * 1000L
+
+    private val reportMemoryLock = Any()
+    private val reportMemoryCache = mutableMapOf<String, CachedReportEntry>()
+
+    fun clearMemory() {
+        synchronized(reportMemoryLock) { reportMemoryCache.clear() }
+    }
+
     suspend fun loadReport(
         query: ReportQuery,
         store: CredentialStore = getCredentialStore()
-    ): AttendanceReportResponse? =
-        read(REPORT_PREFIX + query.cacheKey, AttendanceReportResponse.serializer(), store)
+    ): AttendanceReportResponse? = loadReportEntry(query, store)?.response
+
+    suspend fun loadReportEntry(
+        query: ReportQuery,
+        store: CredentialStore = getCredentialStore()
+    ): CachedReportEntry? {
+        val key = REPORT_PREFIX + query.cacheKey
+        synchronized(reportMemoryLock) { reportMemoryCache[key] }?.let { entry ->
+            if (System.currentTimeMillis() - entry.fetchedAtMs <= STALE_AFTER_MS) {
+                return entry
+            }
+            synchronized(reportMemoryLock) { reportMemoryCache.remove(key) }
+        }
+        val entry = readEntry(key, AttendanceReportResponse.serializer(), store) ?: return null
+        val cached = CachedReportEntry(entry.first, entry.second ?: 0L)
+        if (cached.fetchedAtMs > 0L) {
+            synchronized(reportMemoryLock) { reportMemoryCache[key] = cached }
+        }
+        return cached
+    }
 
     suspend fun saveReport(
         query: ReportQuery,
         response: AttendanceReportResponse,
-        store: CredentialStore = getCredentialStore()
-    ) = write(
-        REPORT_PREFIX + query.cacheKey,
-        AttendanceReportResponse.serializer(),
-        response,
-        store
-    )
+        store: CredentialStore = getCredentialStore(),
+        fetchedAtMs: Long = System.currentTimeMillis(),
+    ) {
+        val key = REPORT_PREFIX + query.cacheKey
+        synchronized(reportMemoryLock) {
+            reportMemoryCache[key] = CachedReportEntry(response, fetchedAtMs)
+        }
+        write(
+            key,
+            AttendanceReportResponse.serializer(),
+            response,
+            store,
+            fetchedAtMs,
+        )
+    }
 
     suspend fun loadRegister(
         store: CredentialStore = getCredentialStore()
@@ -82,13 +138,20 @@ object ResponseCache {
         key: String,
         serializer: DeserializationStrategy<T>,
         store: CredentialStore
-    ): T? {
+    ): T? = readEntry(key, serializer, store)?.first
+
+    private suspend fun <T> readEntry(
+        key: String,
+        serializer: DeserializationStrategy<T>,
+        store: CredentialStore
+    ): Pair<T, Long?>? {
         val raw = store.getCachedResponse(key) ?: return null
         val (stamp, json) = stampAndBody(raw)
         if (stamp != null && System.currentTimeMillis() - stamp > STALE_AFTER_MS) return null
-        return withContext(Dispatchers.Default) {
+        val decoded = withContext(Dispatchers.Default) {
             runCatching { AppJson.decodeFromString(serializer, json) }.getOrNull()
-        }
+        } ?: return null
+        return decoded to stamp
     }
 
     internal fun stampAndBody(raw: String): Pair<Long?, String> {
@@ -106,11 +169,12 @@ object ResponseCache {
         key: String,
         serializer: SerializationStrategy<T>,
         value: T,
-        store: CredentialStore
+        store: CredentialStore,
+        atMs: Long = System.currentTimeMillis(),
     ) {
         try {
             val json = withContext(Dispatchers.Default) { AppJson.encodeToString(serializer, value) }
-            store.saveCachedResponse(key, withStamp(json))
+            store.saveCachedResponse(key, withStamp(json, atMs))
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {

@@ -93,7 +93,8 @@ private val MONTH_OPTIONS: List<Pair<String, String>> = listOf(
 fun ReportScreen(
     onOpenSettings: () -> Unit = {},
     refreshTrigger: Int = 0,
-    onLoadingChange: (Boolean) -> Unit = {}
+    onLoadingChange: (Boolean) -> Unit = {},
+    previewReport: AttendanceReportResponse? = null
 ) {
     val repository = remember { AttendanceRepository() }
     val scope = rememberCoroutineScope()
@@ -121,17 +122,16 @@ fun ReportScreen(
 
     var isReportLoading by remember { mutableStateOf(false) }
     LaunchedEffect(isReportLoading) { onLoadingChange(isReportLoading) }
-    var report by remember { mutableStateOf<AttendanceReportResponse?>(null) }
+    var report by remember { mutableStateOf<AttendanceReportResponse?>(previewReport) }
     var reportQuery by remember { mutableStateOf<ReportQuery?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var requestedRange by remember { mutableStateOf("semester to date") }
     // Guards against an older request landing after the user switches ranges.
     var requestSeq by remember { mutableStateOf(0) }
 
-    fun load(from: String?, to: String?, rangeLabel: String) {
+    fun load(from: String?, to: String?, rangeLabel: String, forceRefresh: Boolean = false) {
         val query = ReportQuery(from, to, excludeOthers)
         val seq = ++requestSeq
-        isReportLoading = true
         error = null
         requestedRange = rangeLabel
 
@@ -143,17 +143,22 @@ fun ReportScreen(
         }
 
         scope.launch {
-            // Cache first so revisiting a range paints immediately; the network
-            // refresh then replaces it in place.
-            if (reportQuery != query) {
-                repository.getCachedAttendanceReport(query)?.let { cached ->
-                    if (seq == requestSeq) {
-                        report = cached
-                        reportQuery = query
-                    }
+            // Check in-memory + disk cache first. If the cached report is still
+            // inside its TTL and the user didn't explicitly force a refresh
+            // (pull-to-refresh / Load button), serve it instantly with zero
+            // wasted portal request!
+            val cached = repository.getCachedAttendanceReportEntry(query)
+            if (seq != requestSeq) return@launch
+            if (cached != null) {
+                report = cached.response
+                reportQuery = query
+                if (!forceRefresh && isReportCacheFresh(cached.fetchedAtMs)) {
+                    isReportLoading = false
+                    return@launch
                 }
             }
 
+            isReportLoading = true
             val result = repository.fetchAttendanceReport(
                 fromDate = query.fromDate,
                 toDate = query.toDate,
@@ -176,15 +181,15 @@ fun ReportScreen(
         }
     }
 
-    fun loadForMode() {
+    fun loadForMode(forceRefresh: Boolean = false) {
         when (selectedMode) {
             ReportMode.PER_MONTH -> {
                 // A whole month is requested by passing only its first day — the
                 // backend fills in the end of the range, so no toDate is sent.
-                load("01/$month/$year", null, "${monthName(month)} $year")
+                load("01/$month/$year", null, "${monthName(month)} $year", forceRefresh)
             }
             // Semester to date: neither date is needed, just omit both.
-            ReportMode.TILL_NOW -> load(null, null, "semester to date")
+            ReportMode.TILL_NOW -> load(null, null, "semester to date", forceRefresh)
             ReportMode.FROM_TO -> {
                 if (fromDate.isBlank() || toDate.isBlank()) {
                     requestSeq++
@@ -194,7 +199,7 @@ fun ReportScreen(
                     reportQuery = null
                     return
                 }
-                load(fromDate, toDate, "$fromDate → $toDate")
+                load(fromDate, toDate, "$fromDate → $toDate", forceRefresh)
             }
         }
     }
@@ -229,14 +234,16 @@ fun ReportScreen(
 
     // Initial load: the current month (or restored selection) is loaded.
     LaunchedEffect(Unit) {
-        if (selectedMode != ReportMode.FROM_TO || (fromDate.isNotBlank() && toDate.isNotBlank())) {
+        if (previewReport == null &&
+            (selectedMode != ReportMode.FROM_TO || (fromDate.isNotBlank() && toDate.isNotBlank()))
+        ) {
             loadForMode()
         }
     }
 
-    // Parent pull-to-refresh bumps refreshTrigger.
+    // Parent pull-to-refresh bumps refreshTrigger — always bypass TTL.
     LaunchedEffect(refreshTrigger) {
-        if (refreshTrigger > 0) loadForMode()
+        if (refreshTrigger > 0) loadForMode(forceRefresh = true)
     }
 
     // Currently selected range — also the header's live detail line.
@@ -253,7 +260,7 @@ fun ReportScreen(
         var showShare by remember { mutableStateOf(false) }
         ScreenHeader(
             eyebrow = "ATTENDANCE",
-            title = "Subject-wise breakdown",
+            title = if (LocalAppLook.current == ProfileStyle.CLASSIC) "Subject-wise breakdown" else "Attendance report",
             subtitle = pendingRange,
             onSettingsClick = onOpenSettings,
             trailing = {
@@ -327,7 +334,7 @@ fun ReportScreen(
                     }
                     ReportLoadButton(
                         enabled = !isReportLoading,
-                        onClick = { loadForMode() },
+                        onClick = { loadForMode(forceRefresh = true) },
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
@@ -340,7 +347,7 @@ fun ReportScreen(
                     )
                     ReportLoadButton(
                         enabled = !isReportLoading,
-                        onClick = { loadForMode() },
+                        onClick = { loadForMode(forceRefresh = true) },
                         label = "Reload",
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -368,7 +375,7 @@ fun ReportScreen(
                     }
                     ReportLoadButton(
                         enabled = !isReportLoading,
-                        onClick = { loadForMode() },
+                        onClick = { loadForMode(forceRefresh = true) },
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
@@ -432,7 +439,7 @@ fun ReportScreen(
         ) { state ->
             when (state) {
                 ReportState.LOADING -> ReportSkeleton()
-                ReportState.ERROR -> ReportErrorCard(error ?: "", onRetry = { loadForMode() })
+                ReportState.ERROR -> ReportErrorCard(error ?: "", onRetry = { loadForMode(forceRefresh = true) })
                 ReportState.EMPTY -> ReportEmptyCard(requestedRange)
                 ReportState.RESULT -> {
                     val snapshot = currentReport ?: lastReport
@@ -828,51 +835,61 @@ private fun ReportSummaryCard(report: AttendanceReportResponse, rangeLabel: Stri
         headerTrailing = rangeLabel,
         look = look
     ) {
+        if (look == ProfileStyle.CLASSIC) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "OVERALL",
+                        color = TrackerColors.TextMuted,
+                        fontSize = 8.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = FontFamily.Monospace,
+                        letterSpacing = 1.2.sp
+                    )
+                    Spacer(modifier = Modifier.height(3.dp))
+                    Text(
+                        text = rangeLabel,
+                        color = TrackerColors.TextSecondary,
+                        fontSize = 10.sp,
+                        fontFamily = FontFamily.Monospace,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                ReportStatusPill(percentage = aggregate.percentage)
+            }
+            Spacer(modifier = Modifier.height(14.dp))
+        }
+
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Column(modifier = Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.Bottom) {
                 Text(
-                    text = "OVERALL",
-                    color = TrackerColors.TextMuted,
-                    fontSize = 8.sp,
-                    fontWeight = FontWeight.Bold,
-                    fontFamily = FontFamily.Monospace,
-                    letterSpacing = 1.2.sp
+                    text = formatPercentage(aggregate.percentage),
+                    color = pctColor,
+                    fontSize = if (look == ProfileStyle.POSTER) 48.sp else 36.sp,
+                    fontWeight = if (look == ProfileStyle.CLASSIC) FontWeight.Black else fonts.numberWeight,
+                    fontFamily = if (look == ProfileStyle.CLASSIC) FontFamily.Monospace else fonts.number
                 )
-                Spacer(modifier = Modifier.height(3.dp))
+                Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = rangeLabel,
-                    color = TrackerColors.TextSecondary,
+                    text = if (look == ProfileStyle.POSTER) "ATTENDANCE" else "attendance",
+                    color = TrackerColors.TextMuted,
                     fontSize = 10.sp,
                     fontFamily = FontFamily.Monospace,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    modifier = Modifier.padding(bottom = if (look == ProfileStyle.POSTER) 8.dp else 5.dp)
                 )
             }
-            ReportStatusPill(percentage = aggregate.percentage)
-        }
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        Row(verticalAlignment = Alignment.Bottom) {
-            Text(
-                text = formatPercentage(aggregate.percentage),
-                color = pctColor,
-                fontSize = if (look == ProfileStyle.POSTER) 48.sp else 36.sp,
-                fontWeight = if (look == ProfileStyle.CLASSIC) FontWeight.Black else fonts.numberWeight,
-                fontFamily = if (look == ProfileStyle.CLASSIC) FontFamily.Monospace else fonts.number
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-            Text(
-                text = if (look == ProfileStyle.POSTER) "ATTENDANCE" else "attendance",
-                color = TrackerColors.TextMuted,
-                fontSize = 10.sp,
-                fontFamily = FontFamily.Monospace,
-                modifier = Modifier.padding(bottom = if (look == ProfileStyle.POSTER) 8.dp else 5.dp)
-            )
+            if (look != ProfileStyle.CLASSIC) {
+                ReportStatusPill(percentage = aggregate.percentage)
+            }
         }
 
         Spacer(modifier = Modifier.height(12.dp))

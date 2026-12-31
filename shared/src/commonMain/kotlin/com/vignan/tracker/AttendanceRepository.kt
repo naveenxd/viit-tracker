@@ -83,6 +83,7 @@ class AttendanceRepository(
     private suspend fun clearPortalSessionState() {
         store.clear()
         RegisterCache.clear()
+        ResponseCache.clearMemory()
     }
 
     /**
@@ -99,6 +100,9 @@ class AttendanceRepository(
 
     suspend fun getCachedAttendanceReport(query: ReportQuery): AttendanceReportResponse? =
         ResponseCache.loadReport(query, store)
+
+    suspend fun getCachedAttendanceReportEntry(query: ReportQuery): CachedReportEntry? =
+        ResponseCache.loadReportEntry(query, store)
 
     suspend fun getCachedRegister(): AttendanceRegisterResponse? =
         ResponseCache.loadRegister(store)
