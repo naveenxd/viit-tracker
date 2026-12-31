@@ -423,16 +423,22 @@ private fun PeriodRowCard(
     isCurrent: Boolean,
     height: Dp
 ) {
+    val look = LocalAppLook.current
+    val spec = lookSpecOf(look)
+    val rowShape = RoundedCornerShape(spec.insetRadius)
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .height(height)
-            .clip(RoundedCornerShape(12.dp))
-            .background(if (isCurrent) TrackerColors.SurfaceElevated else TrackerColors.SurfaceDark)
-            .border(
-                width = 1.dp,
-                color = if (isCurrent) TrackerColors.WarningAmber else TrackerColors.HairlineBorder,
-                shape = RoundedCornerShape(12.dp)
+            .then(
+                if (isCurrent) {
+                    Modifier
+                        .clip(rowShape)
+                        .background(TrackerColors.SurfaceElevated)
+                        .border(1.dp, TrackerColors.WarningAmber, rowShape)
+                } else {
+                    Modifier.lookCard(tier = LookSurfaceTier.STANDARD, cornerOverride = spec.insetRadius, look = look)
+                }
             )
             .padding(horizontal = 12.dp),
         contentAlignment = Alignment.CenterStart
@@ -698,12 +704,13 @@ private fun DaySelectorTabs(
             (0..6).forEach { dayIdx ->
                 val isSelected = dayIdx == selectedDay
                 val isToday = dayIdx == todayIdx
+                val dayShape = RoundedCornerShape(lookSpecOf(LocalAppLook.current).chipRadius)
 
                 Box(
                     modifier = Modifier
                         .weight(1f)
                         .heightIn(min = 44.dp)
-                        .clip(RoundedCornerShape(10.dp))
+                        .clip(dayShape)
                         .background(
                             when {
                                 isSelected -> TrackerColors.PrimaryWhite
@@ -718,7 +725,7 @@ private fun DaySelectorTabs(
                                 isToday -> TrackerColors.HairlineBorderLight
                                 else -> TrackerColors.HairlineBorder
                             },
-                            RoundedCornerShape(10.dp)
+                            dayShape
                         )
                         .pressClickable { onSelect(dayIdx) },
                     contentAlignment = Alignment.Center
@@ -777,9 +784,7 @@ private fun DaySelectorTabs(
 private fun FacultyTrigger(count: Int, onClick: () -> Unit) {
     Column(
         modifier = Modifier
-            .clip(RoundedCornerShape(12.dp))
-            .background(TrackerColors.SurfaceElevated)
-            .border(1.dp, TrackerColors.HairlineBorderLight, RoundedCornerShape(12.dp))
+            .lookCard(tier = LookSurfaceTier.INSET)
             .pressClickable(onClick = onClick)
             .semantics { contentDescription = "Faculty and courses, $count allocations" }
             .padding(horizontal = 12.dp, vertical = 9.dp),
@@ -1009,9 +1014,7 @@ private fun TimetableUnavailableCard() {
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(TrackerColors.SurfaceDark)
-            .border(1.dp, TrackerColors.HairlineBorder, RoundedCornerShape(14.dp))
+            .lookCard(tier = LookSurfaceTier.STANDARD)
             .padding(horizontal = 20.dp, vertical = 32.dp),
         contentAlignment = Alignment.Center
     ) {
