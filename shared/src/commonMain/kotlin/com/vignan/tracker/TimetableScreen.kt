@@ -5,6 +5,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,10 +27,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -278,8 +283,10 @@ fun TimetableScreen(
         }
     }
     val todayIdx = timeInfo.dayOfWeekIdx
-    var selectedDay by remember { mutableStateOf(todayIdx) }
+    var selectedDay by rememberSaveable { mutableStateOf(todayIdx) }
     var showFacultyDialog by remember { mutableStateOf(false) }
+    val swipeThresholdPx = with(LocalDensity.current) { 52.dp.toPx() }
+    var dragAccumulator by remember { mutableFloatStateOf(0f) }
 
     val profile = liveResponse?.profile
     val semesterLabel = profile?.semester?.trim()?.takeIf { it.isNotEmpty() }
@@ -320,22 +327,53 @@ fun TimetableScreen(
             Spacer(modifier = Modifier.height(14.dp))
 
             // Each day renders only its real class runs, including slots beyond 7.
-            AnimatedContent(
-                targetState = selectedDay,
-                transitionSpec = {
-                    horizontalSwap(forward = targetState > initialState, fraction = 0.05f)
-                },
-                label = "timetableDay"
-            ) { day ->
-                val dayItems = weekly[day].orEmpty()
-                if (dayItems.isEmpty()) {
-                    NoClassesCard(isSunday = day == 0)
-                } else {
-                    SlotGrid(
-                        dayItems = dayItems,
-                        isToday = day == todayIdx,
-                        nowMin = timeInfo.minutesOfDay
-                    )
+            // Horizontal swipe steps smoothly to the previous/next weekday.
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .pointerInput(swipeThresholdPx) {
+                        detectHorizontalDragGestures(
+                            onDragStart = { dragAccumulator = 0f },
+                            onHorizontalDrag = { _, dragAmount ->
+                                dragAccumulator += dragAmount
+                            },
+                            onDragEnd = {
+                                when {
+                                    dragAccumulator <= -swipeThresholdPx -> {
+                                        selectedDay = (selectedDay + 1) % 7
+                                    }
+                                    dragAccumulator >= swipeThresholdPx -> {
+                                        selectedDay = (selectedDay + 6) % 7
+                                    }
+                                }
+                                dragAccumulator = 0f
+                            },
+                            onDragCancel = { dragAccumulator = 0f }
+                        )
+                    }
+            ) {
+                AnimatedContent(
+                    targetState = selectedDay,
+                    transitionSpec = {
+                        val forward = when {
+                            initialState == 6 && targetState == 0 -> true
+                            initialState == 0 && targetState == 6 -> false
+                            else -> targetState > initialState
+                        }
+                        horizontalSwap(forward = forward, fraction = 0.06f)
+                    },
+                    label = "timetableDay"
+                ) { day ->
+                    val dayItems = weekly[day].orEmpty()
+                    if (dayItems.isEmpty()) {
+                        NoClassesCard(isSunday = day == 0)
+                    } else {
+                        SlotGrid(
+                            dayItems = dayItems,
+                            isToday = day == todayIdx,
+                            nowMin = timeInfo.minutesOfDay
+                        )
+                    }
                 }
             }
         }
