@@ -284,17 +284,13 @@ internal fun TrackerSheet(onDismiss: () -> Unit, content: @Composable ColumnScop
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val look = LocalAppLook.current
     val spec = lookSpecOf(look)
-    val containerColor = if (look == ProfileStyle.HOLO) {
-        if (TrackerColors.isLight) androidx.compose.ui.graphics.Color(0xFFF6F8FB)
-        else androidx.compose.ui.graphics.Color(0xFF0E1116)
-    } else TrackerColors.SurfaceDark
 
     SheetBackdropBlur()
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = containerColor,
+        containerColor = TrackerColors.SurfaceDark,
         contentColor = TrackerColors.TextPrimary,
         scrimColor = SheetScrim,
         shape = RoundedCornerShape(topStart = spec.cardRadius, topEnd = spec.cardRadius),
