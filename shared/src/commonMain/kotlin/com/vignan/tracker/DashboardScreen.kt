@@ -11,6 +11,7 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -25,6 +26,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -49,14 +51,20 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -71,8 +79,16 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.SubcomposeLayout
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -92,6 +108,7 @@ enum class MainNavTab(val label: String) {
     PROFILE("PROFILE")
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DashboardScreen(
     data: AttendanceResponse?,
@@ -102,7 +119,11 @@ fun DashboardScreen(
     onFetchClick: () -> Unit = {},
     onLogout: () -> Unit = {}
 ) {
-    var selectedNavTab by remember { mutableStateOf(MainNavTab.HOME) }
+    var selectedNavTabName by rememberSaveable { mutableStateOf(MainNavTab.HOME.name) }
+    val selectedNavTab = remember(selectedNavTabName) {
+        MainNavTab.entries.firstOrNull { it.name == selectedNavTabName } ?: MainNavTab.HOME
+    }
+    var reportRefreshTrigger by remember { mutableIntStateOf(0) }
     var profileUnlocked by remember { mutableStateOf(false) }
     var askedNotificationPermission by remember { mutableStateOf(false) }
     LaunchedEffect(selectedNavTab) {
@@ -194,6 +215,29 @@ fun DashboardScreen(
                         modifier = Modifier.fillMaxSize()
                     )
                 } else {
+                    val pullState = rememberPullToRefreshState()
+                    val pullActive = isRefreshing && tab != MainNavTab.ATTENDANCE
+                    PullToRefreshBox(
+                        isRefreshing = pullActive,
+                        onRefresh = {
+                            if (tab == MainNavTab.ATTENDANCE) {
+                                reportRefreshTrigger++
+                            } else {
+                                onFetchClick()
+                            }
+                        },
+                        state = pullState,
+                        indicator = {
+                            PullToRefreshDefaults.Indicator(
+                                state = pullState,
+                                isRefreshing = pullActive,
+                                containerColor = TrackerColors.SurfaceElevated,
+                                color = TrackerColors.PrimaryWhite,
+                                modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding()
+                            )
+                        },
+                        modifier = Modifier.fillMaxSize()
+                    ) {
                     LazyColumn(
                         modifier = Modifier.fillMaxSize().appBackdrop().statusBarsPadding(),
                         contentPadding = PaddingValues(
@@ -303,7 +347,10 @@ fun DashboardScreen(
 
                             MainNavTab.ATTENDANCE -> {
                                 item {
-                                    ReportScreen(onOpenSettings = { showSettings = true })
+                                    ReportScreen(
+                                        onOpenSettings = { showSettings = true },
+                                        refreshTrigger = reportRefreshTrigger
+                                    )
                                 }
                             }
 
@@ -325,6 +372,7 @@ fun DashboardScreen(
                             }
                         }
                     }
+                    }
                 }
             }
         }
@@ -338,7 +386,7 @@ fun DashboardScreen(
         // Floating pill navigation bar
         ExpressiveFloatingPillNavBar(
             selectedTab = selectedNavTab,
-            onTabSelected = { selectedNavTab = it },
+            onTabSelected = { selectedNavTabName = it.name },
             modifier = Modifier.align(Alignment.BottomCenter)
         )
 
@@ -1082,98 +1130,6 @@ internal fun isSameCalendarDay(aMs: Long?, bMs: Long): Boolean {
             a.get(java.util.Calendar.DAY_OF_YEAR) == b.get(java.util.Calendar.DAY_OF_YEAR)
 }
 
-// ---------------------------------------------------------------- subjects
-
-@Composable
-private fun SubjectsListCard(subjects: List<UiSubjectAttendance>) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .lookCard(tier = LookSurfaceTier.STANDARD)
-            .padding(16.dp)
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = "SUBJECTS",
-                color = TrackerColors.TextMuted,
-                fontSize = 10.sp,
-                fontWeight = FontWeight.Bold,
-                fontFamily = FontFamily.Monospace,
-                letterSpacing = 1.sp
-            )
-            Text(
-                text = "${subjects.size} registered",
-                color = TrackerColors.TextSubtle,
-                fontSize = 11.sp,
-                fontFamily = FontFamily.Monospace
-            )
-        }
-
-        Spacer(modifier = Modifier.height(8.dp))
-
-        subjects.forEachIndexed { index, subject ->
-            val statusColor = attendanceStatus(subject.percentage).color
-
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .staggeredAppear(index)
-                    .padding(vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(5.dp)
-                        .clip(CircleShape)
-                        .background(statusColor)
-                )
-                Spacer(modifier = Modifier.width(10.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = subject.name,
-                        color = TrackerColors.TextPrimary,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Medium,
-                        fontFamily = FontFamily.SansSerif,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-                Spacer(modifier = Modifier.width(10.dp))
-                Text(
-                    text = "${subject.attended}/${subject.conducted}",
-                    color = TrackerColors.TextSubtle,
-                    fontSize = 11.sp,
-                    fontFamily = FontFamily.Monospace
-                )
-                Spacer(modifier = Modifier.width(12.dp))
-                Text(
-                    text = formatPercentage(subject.percentage),
-                    color = statusColor,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    fontFamily = FontFamily.Monospace,
-                    modifier = Modifier.width(52.dp),
-                    textAlign = TextAlign.End
-                )
-            }
-
-            if (index != subjects.lastIndex) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(1.dp)
-                        .background(TrackerColors.HairlineBorder)
-                )
-            }
-        }
-    }
-}
-
 // ---------------------------------------------------------------- nav bar
 
 @Composable
@@ -1184,8 +1140,12 @@ fun ExpressiveFloatingPillNavBar(
 ) {
     val tabs = MainNavTab.entries
     val selectedIndex = selectedTab.ordinal
+    val density = LocalDensity.current
+    val haptics = LocalHapticFeedback.current
+    val scope = rememberCoroutineScope()
 
     val tabGap = 2.dp
+    val innerPad = 4.dp
 
     BoxWithConstraints(
         modifier = modifier
@@ -1198,142 +1158,329 @@ fun ExpressiveFloatingPillNavBar(
         // so the per-tab width shrinks to whatever the row can spare (capped at
         // the original 80dp for wide screens). 8dp = inner Surface padding.
         val gapTotal = tabGap * (tabs.size - 1)
-        val tabWidth = ((maxWidth - 8.dp - gapTotal) / tabs.size).coerceAtMost(80.dp)
+        val tabWidth = ((maxWidth - innerPad * 2 - gapTotal) / tabs.size).coerceAtMost(80.dp)
+        val slotPx = with(density) { (tabWidth + tabGap).toPx() }
+        val innerPadPx = with(density) { innerPad.toPx() }
+        val maxOffsetPx = slotPx * (tabs.size - 1)
 
-    // Smooth physics highlight that glides between tabs
-    val indicatorOffset by animateDpAsState(
-        targetValue = (tabWidth + tabGap) * selectedIndex,
-        animationSpec = motionSpring(dampingRatio = 0.88f, stiffness = 380f),
-        label = "navIndicatorOffset"
-    )
+        // Tap-and-hold drag scrubbing state
+        var isScrubbing by remember { mutableStateOf(false) }
+        var scrubIndex by remember { mutableIntStateOf(selectedIndex) }
+        val pillOffsetPx = remember { Animatable(slotPx * selectedIndex) }
+        val rubberBandPx = remember { Animatable(0f) }
 
-    val look = LocalAppLook.current
-    val spec = lookSpecOf(look)
-    val dockShape = RoundedCornerShape(spec.navDockRadius)
-    val pillShape = spec.navPillShape
-    val invertedPill = look == ProfileStyle.POSTER || look == ProfileStyle.WALLET || look == ProfileStyle.LANYARD
-    val dockBg = if (look == ProfileStyle.HOLO) {
-        if (TrackerColors.isLight) Color(0xFFF6F8FB) else Color(0xFF0E1116)
-    } else TrackerColors.SurfaceDark
-    val dockBorder = when (look) {
-        ProfileStyle.POSTER -> BorderStroke(1.5.dp, TrackerColors.PrimaryWhite.copy(alpha = 0.8f))
-        ProfileStyle.HOLO -> BorderStroke(1.dp, if (TrackerColors.isLight) Color(0xFFCBD5E1) else Color(0xFF252B36))
-        else -> BorderStroke(1.dp, TrackerColors.HairlineBorder)
-    }
-    val pillBg = if (invertedPill) TrackerColors.PrimaryWhite else TrackerColors.SurfaceElevated
-    val pillBorder = when {
-        invertedPill -> Color.Transparent
-        look == ProfileStyle.HOLO -> Color(0xFF5EEAD4).copy(alpha = 0.38f)
-        else -> TrackerColors.HairlineBorderLight
-    }
+        // Keep pill anchored cleanly when tab changes via normal tap or external state
+        LaunchedEffect(selectedIndex, slotPx, isScrubbing) {
+            if (!isScrubbing) {
+                val target = slotPx * selectedIndex
+                if (AppSettings.motionEnabled) {
+                    pillOffsetPx.animateTo(
+                        targetValue = target,
+                        animationSpec = spring(dampingRatio = 0.84f, stiffness = 400f)
+                    )
+                } else {
+                    pillOffsetPx.snapTo(target)
+                }
+            }
+        }
 
-    Box(contentAlignment = Alignment.Center) {
-        Surface(
-            shape = dockShape,
-            color = dockBg,
-            shadowElevation = 8.dp,
-            border = dockBorder
-        ) {
-            Box(modifier = Modifier.padding(4.dp)) {
-                // Sliding highlight capsule that physically glides across the bar
+        val activeIndex = if (isScrubbing) scrubIndex else selectedIndex
+
+        val dockScale by animateFloatAsState(
+            targetValue = if (isScrubbing) 1.035f else 1f,
+            animationSpec = motionSpring(dampingRatio = 0.72f, stiffness = 420f),
+            label = "navDockScale"
+        )
+        val dockElevation by animateDpAsState(
+            targetValue = if (isScrubbing) 16.dp else 8.dp,
+            animationSpec = motionSpring(dampingRatio = 0.8f, stiffness = 380f),
+            label = "navDockElevation"
+        )
+        val pillScaleX by animateFloatAsState(
+            targetValue = if (isScrubbing) 1.1f else 1f,
+            animationSpec = motionSpring(dampingRatio = 0.68f, stiffness = 460f),
+            label = "navPillScaleX"
+        )
+        val pillScaleY by animateFloatAsState(
+            targetValue = if (isScrubbing) 1.12f else 1f,
+            animationSpec = motionSpring(dampingRatio = 0.68f, stiffness = 460f),
+            label = "navPillScaleY"
+        )
+
+        val look = LocalAppLook.current
+        val spec = lookSpecOf(look)
+        val dockShape = RoundedCornerShape(spec.navDockRadius)
+        val pillShape = spec.navPillShape
+        val invertedPill = look == ProfileStyle.POSTER || look == ProfileStyle.WALLET || look == ProfileStyle.LANYARD
+        val dockBg = if (look == ProfileStyle.HOLO) {
+            if (TrackerColors.isLight) Color(0xFFF6F8FB) else Color(0xFF0E1116)
+        } else TrackerColors.SurfaceDark
+        val dockBorder = when {
+            isScrubbing -> BorderStroke(1.2.dp, TrackerColors.PrimaryWhite.copy(alpha = 0.35f))
+            look == ProfileStyle.POSTER -> BorderStroke(1.5.dp, TrackerColors.PrimaryWhite.copy(alpha = 0.8f))
+            look == ProfileStyle.HOLO -> BorderStroke(1.dp, if (TrackerColors.isLight) Color(0xFFCBD5E1) else Color(0xFF252B36))
+            else -> BorderStroke(1.dp, TrackerColors.HairlineBorder)
+        }
+        val pillBg = if (invertedPill) TrackerColors.PrimaryWhite else TrackerColors.SurfaceElevated
+        val pillBorder = when {
+            isScrubbing && !invertedPill -> TrackerColors.PrimaryWhite.copy(alpha = 0.55f)
+            invertedPill -> Color.Transparent
+            look == ProfileStyle.HOLO -> Color(0xFF5EEAD4).copy(alpha = 0.38f)
+            else -> TrackerColors.HairlineBorderLight
+        }
+
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            // Subtle floating preview pill above the dock while scrubbing
+            AnimatedVisibility(
+                visible = isScrubbing,
+                enter = fadeIn(motionTween(Motion.Fast)) + scaleIn(
+                    initialScale = 0.82f,
+                    animationSpec = if (AppSettings.motionEnabled) {
+                        spring(dampingRatio = 0.72f, stiffness = 500f)
+                    } else {
+                        motionTween(0)
+                    }
+                ) + slideInVertically(motionTween(Motion.Fast)) { it / 2 },
+                exit = fadeOut(motionTween(Motion.Fast))
+            ) {
                 Box(
                     modifier = Modifier
-                        .offset(x = indicatorOffset)
-                        .size(width = tabWidth, height = 42.dp)
-                        .clip(pillShape)
-                        .background(pillBg)
-                        .border(1.dp, pillBorder, pillShape)
-                )
-
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(tabGap),
-                    verticalAlignment = Alignment.CenterVertically
+                        .padding(bottom = 10.dp)
+                        .graphicsLayer {
+                            translationX = (pillOffsetPx.value + rubberBandPx.value - maxOffsetPx / 2f) * 0.75f
+                        }
+                        .clip(CircleShape)
+                        .background(TrackerColors.SurfaceElevated)
+                        .border(1.dp, TrackerColors.HairlineBorderLight, CircleShape)
+                        .padding(horizontal = 12.dp, vertical = 5.dp)
                 ) {
-                    tabs.forEach { tab ->
-                        val isSelected = tab == selectedTab
-                        val contentColor by animateColorAsState(
-                            targetValue = when {
-                                isSelected && invertedPill -> TrackerColors.PureBlack
-                                isSelected -> TrackerColors.PrimaryWhite
-                                else -> TrackerColors.TextMuted
-                            },
-                            animationSpec = motionTween(Motion.Base),
-                            label = "navTabColor-${tab.name}"
-                        )
-                        val iconScale by animateFloatAsState(
-                            targetValue = if (isSelected) 1f else 0.94f,
-                            animationSpec = motionSpring(dampingRatio = 0.88f, stiffness = 450f),
-                            label = "navIconScale-${tab.name}"
-                        )
-                        val tabInteraction = remember { MutableInteractionSource() }
+                    Text(
+                        text = tabs[activeIndex].label,
+                        color = TrackerColors.TextPrimary,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = FontFamily.Monospace,
+                        letterSpacing = 0.9.sp,
+                        maxLines = 1
+                    )
+                }
+            }
 
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .graphicsLayer {
+                        scaleX = dockScale
+                        scaleY = dockScale
+                    }
+            ) {
+                Surface(
+                    shape = dockShape,
+                    color = dockBg,
+                    shadowElevation = dockElevation,
+                    border = dockBorder
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .padding(innerPad)
+                            .pointerInput(slotPx, maxOffsetPx, tabs.size) {
+                                detectDragGesturesAfterLongPress(
+                                    onDragStart = { startOffset ->
+                                        isScrubbing = true
+                                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        val raw = (startOffset.x - innerPadPx - slotPx / 2f)
+                                        val clamped = raw.coerceIn(0f, maxOffsetPx)
+                                        val idx = ((clamped / slotPx) + 0.5f).toInt().coerceIn(0, tabs.lastIndex)
+                                        scrubIndex = idx
+                                        scope.launch {
+                                            rubberBandPx.snapTo(0f)
+                                            if (AppSettings.motionEnabled) {
+                                                pillOffsetPx.animateTo(
+                                                    clamped,
+                                                    spring(dampingRatio = 0.78f, stiffness = 620f)
+                                                )
+                                            } else {
+                                                pillOffsetPx.snapTo(clamped)
+                                            }
+                                        }
+                                    },
+                                    onDrag = { change, _ ->
+                                        change.consume()
+                                        val raw = change.position.x - innerPadPx - slotPx / 2f
+                                        val clamped = raw.coerceIn(0f, maxOffsetPx)
+                                        // Gentle rubber-band overscroll past the outer tabs
+                                        val overflow = raw - clamped
+                                        val rubber = overflow * 0.14f
+                                        val idx = ((clamped / slotPx) + 0.5f).toInt().coerceIn(0, tabs.lastIndex)
+                                        if (idx != scrubIndex) {
+                                            scrubIndex = idx
+                                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        }
+                                        scope.launch {
+                                            pillOffsetPx.snapTo(clamped)
+                                            rubberBandPx.snapTo(rubber)
+                                        }
+                                    },
+                                    onDragEnd = {
+                                        val targetIdx = scrubIndex
+                                        val targetTab = tabs[targetIdx]
+                                        isScrubbing = false
+                                        scope.launch {
+                                            if (AppSettings.motionEnabled) {
+                                                rubberBandPx.animateTo(
+                                                    0f,
+                                                    spring(dampingRatio = 0.65f, stiffness = 420f)
+                                                )
+                                            } else {
+                                                rubberBandPx.snapTo(0f)
+                                            }
+                                        }
+                                        scope.launch {
+                                            if (AppSettings.motionEnabled) {
+                                                pillOffsetPx.animateTo(
+                                                    slotPx * targetIdx,
+                                                    spring(dampingRatio = 0.76f, stiffness = 420f)
+                                                )
+                                            } else {
+                                                pillOffsetPx.snapTo(slotPx * targetIdx)
+                                            }
+                                        }
+                                        if (targetTab != selectedTab) {
+                                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            onTabSelected(targetTab)
+                                        }
+                                    },
+                                    onDragCancel = {
+                                        isScrubbing = false
+                                        scope.launch {
+                                            rubberBandPx.animateTo(0f, motionSpring())
+                                        }
+                                        scope.launch {
+                                            pillOffsetPx.animateTo(slotPx * selectedIndex, motionSpring())
+                                        }
+                                    }
+                                )
+                            }
+                    ) {
+                        // Sliding highlight capsule that glides between tabs and tracks finger while scrubbing
                         Box(
                             modifier = Modifier
-                                .width(tabWidth)
-                                .height(42.dp)
+                                .offset {
+                                    IntOffset((pillOffsetPx.value + rubberBandPx.value).roundToInt(), 0)
+                                }
+                                .graphicsLayer {
+                                    scaleX = pillScaleX
+                                    scaleY = pillScaleY
+                                }
+                                .size(width = tabWidth, height = 42.dp)
                                 .clip(pillShape)
-                                .pressFeedback(tabInteraction)
-                                .clickable(
-                                    interactionSource = tabInteraction,
-                                    indication = null
-                                ) { onTabSelected(tab) },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            // Unselected: icon. Selected: label only, centered — long
-                            // labels like TIMETABLE get the full capsule width instead
-                            // of squeezing in next to the icon.
-                            androidx.compose.animation.AnimatedVisibility(
-                                visible = !isSelected,
-                                enter = fadeIn(animationSpec = tween(140)) + expandHorizontally(
-                                    animationSpec = spring(dampingRatio = 0.88f, stiffness = 380f),
-                                    expandFrom = Alignment.CenterHorizontally
-                                ),
-                                exit = fadeOut(animationSpec = tween(90)) + shrinkHorizontally(
-                                    animationSpec = spring(dampingRatio = 0.88f, stiffness = 380f),
-                                    shrinkTowards = Alignment.CenterHorizontally
-                                )
-                            ) {
-                                NavTabIcon(tab = tab, color = contentColor, scale = iconScale)
-                            }
+                                .background(pillBg)
+                                .border(1.dp, pillBorder, pillShape)
+                        )
 
-                            androidx.compose.animation.AnimatedVisibility(
-                                visible = isSelected,
-                                enter = fadeIn(
-                                    animationSpec = tween(160, delayMillis = 80)
-                                ) + expandHorizontally(
-                                    animationSpec = spring(dampingRatio = 0.88f, stiffness = 380f),
-                                    expandFrom = Alignment.CenterHorizontally
-                                ),
-                                exit = fadeOut(
-                                    animationSpec = tween(90)
-                                ) + shrinkHorizontally(
-                                    animationSpec = spring(dampingRatio = 0.88f, stiffness = 380f),
-                                    shrinkTowards = Alignment.CenterHorizontally
-                                )
-                            ) {
-                                Text(
-                                    text = tab.label,
-                                    color = contentColor,
-                                    // Longer labels (ATTENDANCE, TIMETABLE) get a smaller
-                                    // size so they still fit the capsule at larger
-                                    // system font scales.
-                                    fontSize = when {
-                                        tab.label.length >= 10 -> 9.5.sp
-                                        tab.label.length >= 9 -> 10.5.sp
-                                        else -> 11.sp
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(tabGap),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            tabs.forEachIndexed { index, tab ->
+                                val isActive = index == activeIndex
+                                val isSelected = tab == selectedTab
+                                val contentColor by animateColorAsState(
+                                    targetValue = when {
+                                        isActive && invertedPill -> TrackerColors.PureBlack
+                                        isActive -> TrackerColors.PrimaryWhite
+                                        else -> TrackerColors.TextMuted
                                     },
-                                    fontWeight = FontWeight.SemiBold,
-                                    fontFamily = FontFamily.SansSerif,
-                                    letterSpacing = 0.5.sp,
-                                    maxLines = 1,
-                                    softWrap = false
+                                    animationSpec = motionTween(Motion.Fast),
+                                    label = "navTabColor-${tab.name}"
                                 )
+                                val iconScale by animateFloatAsState(
+                                    targetValue = when {
+                                        isScrubbing && isActive -> 1.18f
+                                        isActive -> 1f
+                                        else -> 0.94f
+                                    },
+                                    animationSpec = motionSpring(dampingRatio = 0.72f, stiffness = 460f),
+                                    label = "navIconScale-${tab.name}"
+                                )
+                                val tabInteraction = remember { MutableInteractionSource() }
+                                val accessibleLabel = remember(tab) {
+                                    tab.label.lowercase().replaceFirstChar { it.uppercase() }
+                                }
+
+                                Box(
+                                    modifier = Modifier
+                                        .width(tabWidth)
+                                        .height(42.dp)
+                                        .clip(pillShape)
+                                        .semantics(mergeDescendants = true) {
+                                            role = Role.Tab
+                                            selected = isSelected
+                                            contentDescription = accessibleLabel
+                                        }
+                                        .pressFeedback(tabInteraction)
+                                        .clickable(
+                                            interactionSource = tabInteraction,
+                                            indication = null
+                                        ) { onTabSelected(tab) },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    // While scrubbing: show crisp magnified icons across all tabs so the pill glides cleanly.
+                                    // At rest: unselected = icon, selected = full label.
+                                    val showLabel = isActive && !isScrubbing
+                                    androidx.compose.animation.AnimatedVisibility(
+                                        visible = !showLabel,
+                                        enter = fadeIn(animationSpec = tween(110)) + expandHorizontally(
+                                            animationSpec = spring(dampingRatio = 0.88f, stiffness = 420f),
+                                            expandFrom = Alignment.CenterHorizontally
+                                        ),
+                                        exit = fadeOut(animationSpec = tween(70)) + shrinkHorizontally(
+                                            animationSpec = spring(dampingRatio = 0.88f, stiffness = 420f),
+                                            shrinkTowards = Alignment.CenterHorizontally
+                                        )
+                                    ) {
+                                        NavTabIcon(tab = tab, color = contentColor, scale = iconScale)
+                                    }
+
+                                    androidx.compose.animation.AnimatedVisibility(
+                                        visible = showLabel,
+                                        enter = fadeIn(
+                                            animationSpec = tween(150, delayMillis = 60)
+                                        ) + expandHorizontally(
+                                            animationSpec = spring(dampingRatio = 0.88f, stiffness = 380f),
+                                            expandFrom = Alignment.CenterHorizontally
+                                        ),
+                                        exit = fadeOut(
+                                            animationSpec = tween(70)
+                                        ) + shrinkHorizontally(
+                                            animationSpec = spring(dampingRatio = 0.88f, stiffness = 380f),
+                                            shrinkTowards = Alignment.CenterHorizontally
+                                        )
+                                    ) {
+                                        Text(
+                                            text = tab.label,
+                                            color = contentColor,
+                                            // Longer labels (ATTENDANCE, TIMETABLE) get a smaller
+                                            // size so they still fit the capsule at larger
+                                            // system font scales.
+                                            fontSize = when {
+                                                tab.label.length >= 10 -> 9.5.sp
+                                                tab.label.length >= 9 -> 10.5.sp
+                                                else -> 11.sp
+                                            },
+                                            fontWeight = FontWeight.SemiBold,
+                                            fontFamily = FontFamily.SansSerif,
+                                            letterSpacing = 0.5.sp,
+                                            maxLines = 1,
+                                            softWrap = false
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
                 }
             }
-        }
         }
     }
 }
