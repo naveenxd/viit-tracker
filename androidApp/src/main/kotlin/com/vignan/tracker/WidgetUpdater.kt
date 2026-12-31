@@ -237,14 +237,14 @@ object WidgetUpdater {
                         ?.take(4)
                 } else null
                 val views = if (Build.VERSION.SDK_INT >= 31 && !sizes.isNullOrEmpty()) {
-                    val maxDim = if (sizes.size <= 2) 760f else 600f
+                    val maxDim = if (sizes.size <= 2) 920f else 740f
                     RemoteViews(sizes.associateWith { sizedViews(it.width.toInt(), it.height.toInt(), maxDim) })
                 } else {
                     val minWidth = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 250)
                     val maxWidth = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, minWidth)
                     val minHeight = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 150)
                     val maxHeight = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, minHeight)
-                    RemoteViews(sizedViews(maxWidth, minHeight, 760f), sizedViews(minWidth, maxHeight, 760f))
+                    RemoteViews(sizedViews(maxWidth, minHeight, 920f), sizedViews(minWidth, maxHeight, 920f))
                 }
                 manager.updateAppWidget(id, views)
             }

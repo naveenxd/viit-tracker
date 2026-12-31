@@ -175,8 +175,8 @@ class ThemeGalleryActivity : FragmentActivity() {
                                 val layoutMode = WidgetLayout.fromId(intent?.getStringExtra("layout"))
                                 val statusMode = intent?.getStringExtra("status") ?: "safe"
                                 val compactFlag = intent?.getBooleanExtra("compact", false) ?: false
-                                val wDp = if (compactFlag) 240 else 336
-                                val hDp = 152
+                                val wDp = intent?.getIntExtra("w_dp", if (compactFlag) 240 else 336) ?: (if (compactFlag) 240 else 336)
+                                val hDp = intent?.getIntExtra("h_dp", 152) ?: 152
                                 val sampleWidgetData = buildSampleWidgetData(statusMode)
                                 val bgColor = if (variant == WidgetThemeVariant.LIGHT) Color(0xFFDDE1E8) else Color(0xFF141210)
                                 val labelColor = if (variant == WidgetThemeVariant.LIGHT) Color(0xFF1E222A) else Color(0xFFB4B0A8)
@@ -191,7 +191,7 @@ class ThemeGalleryActivity : FragmentActivity() {
                                 ) {
                                     items(looks.size) { idx ->
                                         val look = looks[idx]
-                                        val bmp = remember(look, variant, layoutMode, statusMode, compactFlag) {
+                                        val bmp = remember(look, variant, layoutMode, statusMode, wDp, hDp) {
                                             WidgetLookRenderer.renderWidget(
                                                 context = this@ThemeGalleryActivity,
                                                 look = look,
@@ -209,7 +209,7 @@ class ThemeGalleryActivity : FragmentActivity() {
                                             horizontalAlignment = Alignment.CenterHorizontally,
                                         ) {
                                             Text(
-                                                text = "${look.id.uppercase()} · ${variant.name} · ${layoutMode.name} · ${if (compactFlag) "3x2" else "4x2"}",
+                                                text = "${look.id.uppercase()} · ${variant.name} · ${layoutMode.name} · ${wDp}x${hDp}",
                                                 color = labelColor,
                                                 fontSize = 10.sp,
                                                 modifier = Modifier.padding(bottom = 4.dp),
@@ -217,8 +217,8 @@ class ThemeGalleryActivity : FragmentActivity() {
                                             Image(
                                                 bitmap = bmp.asImageBitmap(),
                                                 contentDescription = look.id,
-                                                contentScale = ContentScale.FillWidth,
-                                                modifier = Modifier.width(if (compactFlag) 240.dp else 336.dp),
+                                                contentScale = ContentScale.Fit,
+                                                modifier = Modifier.width(wDp.dp),
                                             )
                                         }
                                     }

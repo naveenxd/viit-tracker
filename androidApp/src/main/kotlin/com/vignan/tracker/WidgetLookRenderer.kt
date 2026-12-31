@@ -120,7 +120,7 @@ internal object WidgetLookRenderer {
         // cleanly at both 4x2 (~340×148dp) and 3x2 (~240×148dp) sizes.
         val u = minOf(w / safeWdp.toFloat(), h / safeHdp.toFloat())
         val compact = safeWdp < 250
-        val shortCard = safeHdp < 118
+        val shortCard = safeHdp < 94
         val effectiveLayout = when {
             layout == WidgetLayout.MINIMAL || shortCard -> WidgetLayout.MINIMAL
             layout == WidgetLayout.STANDARD -> WidgetLayout.STANDARD
@@ -463,7 +463,6 @@ internal object WidgetLookRenderer {
 
         canvas.save()
         canvas.clipPath(clip)
-        // Warm brownish radial glow from top-left (exact HTML finish)
         val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             shader = RadialGradient(
                 card.left + card.width() * 0.15f,
@@ -476,7 +475,6 @@ internal object WidgetLookRenderer {
         }
         canvas.drawRect(card, glowPaint)
 
-        // Subtle vertical editorial ledger rules every 56dp
         val ruleColor = if (p.isLight) 0x0F786040 else 0x0EA08C6E
         val ledgerPaint = Paint().apply {
             color = ruleColor
@@ -488,7 +486,6 @@ internal object WidgetLookRenderer {
             lx += 56f * u
         }
 
-        // Top inset warm highlight line
         canvas.drawLine(
             card.left + r * 0.6f,
             card.top + 1f * u,
@@ -502,58 +499,81 @@ internal object WidgetLookRenderer {
         canvas.restore()
         strokeRounded(canvas, card, r, 1f * u, p.border)
 
-        val padX = (if (compact) 14f else 17f) * u
-        val padY = (if (layout == WidgetLayout.MINIMAL) 12f else 14f) * u
+        val hDp = card.height() / u
+        val tight = hDp < 126f
+        val padX = (if (compact) 14f else 16f) * u
+        val padY = (if (tight) 10f else 13f) * u
         val left = card.left + padX
         val right = card.right - padX
+        val top = card.top + padY
+        val bottom = card.bottom - padY
+        val innerH = bottom - top
 
-        // Top row: roll/label + transparent bordered pill + refresh icon
-        val topCy = card.top + padY + 9f * u
-        val headerLabel = if (layout == WidgetLayout.FULL && !compact) "${d.rollUpper} · ${d.firstNameUpper}" else "ATTENDANCE"
-        drawText(canvas, headerLabel, left, topCy + 3f * u, f.monoBold, (if (compact) 8.5f else 9.5f) * u, p.fg2, letterSpacing = 0.08f)
+        val isMin = layout == WidgetLayout.MINIMAL
+        val isFull = layout == WidgetLayout.FULL
+        val showFooter = isFull && !tight
 
+        val headerH = 19f * u
+        val barH = if (isMin) 0f else 2f * u
+        val chipH = if (isMin) 0f else (if (tight) 15.5f else 17f) * u
+        val footH = if (showFooter) 10f * u else 0f
+
+        val fixedHero = (when {
+            isMin -> minOf(56f, hDp * 0.44f)
+            tight -> minOf(38f, hDp * 0.34f)
+            compact -> 44f
+            else -> 50f
+        }) * u
+        val heroCap = capHeightOf(f.serif, fixedHero, "82")
+        val fracSize = fixedHero * 0.46f
+
+        val sectionsH = headerH + heroCap + barH + chipH + footH
+        val gaps = when {
+            isMin -> 1
+            showFooter -> 4
+            else -> 3
+        }
+        val gap = ((innerH - sectionsH) / gaps).coerceIn(4f * u, 16f * u)
+        val totalBlockH = sectionsH + gap * gaps
+        val startY = top + (innerH - totalBlockH).coerceAtLeast(0f) / 2f
+
+        // Header
+        val topCy = startY + headerH / 2f
+        val headerLabel = if (isFull && !compact) "${d.rollUpper} · ${d.firstNameUpper}" else "ATTENDANCE"
+        drawText(canvas, headerLabel, left, topCy + 3f * u, f.monoBold, (if (compact) 8.2f else 9.0f) * u, p.fg2, letterSpacing = 0.08f)
         var rx = right
-        if (layout != WidgetLayout.MINIMAL) {
-            val icoR = 11f * u
+        if (!isMin) {
+            val icoR = 9.5f * u
             drawRefreshButton(canvas, rx - icoR, topCy, icoR, u, f.monoBold, p.borderHi, p.fg2)
             rx -= icoR * 2f + 6f * u
         }
-        drawPill(canvas, rx, topCy, "● ${d.statusLabel}", f.monoBold, 8f * u, d.statusColor, Color.TRANSPARENT, p.borderHi, 99f * u, u, alignRight = true)
+        drawPill(canvas, rx, topCy, "● ${d.statusLabel}", f.monoBold, 7.6f * u, d.statusColor, Color.TRANSPARENT, p.borderHi, 99f * u, u, alignRight = true)
 
-        // Hero percentage (serif) + ratio/skips on right
-        val heroSize = (when {
-            layout == WidgetLayout.MINIMAL -> 52f
-            compact -> 48f
-            else -> 56f
-        }) * u
-        val fracSize = heroSize * 0.45f
-        val heroBaseline = when (layout) {
-            WidgetLayout.MINIMAL -> card.centerY() + heroSize * 0.46f
-            WidgetLayout.STANDARD -> card.top + padY + 23f * u + heroSize * 0.80f
-            WidgetLayout.FULL -> card.top + padY + 20f * u + heroSize * 0.78f
-        }
-        drawHeroPct(canvas, d.pctInt, d.pctFrac, left, heroBaseline, f.serif, heroSize, f.serif, fracSize, p.fg, d.statusColor)
-
+        // Hero
+        val heroTop = startY + headerH + gap
+        val heroBaseline = heroTop + heroCap
+        drawHeroPct(canvas, d.pctInt, d.pctFrac, left, heroBaseline, f.serif, fixedHero, f.serif, fracSize, p.fg, d.statusColor)
         val ratioColor = if (d.hasSnapshot) p.fg else p.muted
-        drawText(canvas, d.ratioSpaced, right, heroBaseline - 15f * u, f.monoBold, 11.5f * u, ratioColor, Paint.Align.RIGHT)
-        drawText(canvas, d.flashText ?: d.skipsShort, right, heroBaseline - 3f * u, f.mono, 8.5f * u, d.flashColor.takeIf { d.flashText != null } ?: p.muted, Paint.Align.RIGHT)
+        drawText(canvas, d.ratioSpaced, right, heroBaseline - 14f * u, f.monoBold, (if (tight) 10.5f else 11.5f) * u, ratioColor, Paint.Align.RIGHT)
+        drawText(canvas, d.flashText ?: d.skipsShort, right, heroBaseline - 2f * u, f.mono, (if (tight) 8f else 8.5f) * u, d.flashColor.takeIf { d.flashText != null } ?: p.muted, Paint.Align.RIGHT)
 
-        if (layout == WidgetLayout.MINIMAL) return
+        if (isMin) return
 
-        // Thin 1.5dp hairline progress bar
-        val barY = heroBaseline + 9f * u
-        drawProgressBar(canvas, left, barY, right - left, 1.8f * u, 1.8f * u, p.border, d.statusColor, d.pctFloat)
+        // Progress bar
+        val barY = heroBaseline + gap
+        drawProgressBar(canvas, left, barY, right - left, barH, barH, p.border, d.statusColor, d.pctFloat)
 
-        // Today chips
-        val chipsY = barY + 8f * u
-        drawChipRow(canvas, left, chipsY, right - left, d.chips, d.todayFallback, f.monoBold, 7.8f * u, 16.5f * u, 5f * u, u, poster = false, p = p)
+        // Chips
+        val chipsY = barY + barH + gap
+        drawChipRow(canvas, left, chipsY, right - left, d.chips, d.todayFallback, f.monoBold, (if (tight) 7.2f else 7.8f) * u, chipH, 5f * u, u, poster = false, p = p)
 
-        if (layout == WidgetLayout.FULL) {
-            val footY = card.bottom - padY - 1.5f * u
+        // Footer
+        if (showFooter) {
+            val footBaseline = chipsY + chipH + gap + 7.5f * u
             val footLeft = d.flashText ?: "Warm Ledger · ${d.subText}"
-            drawText(canvas, footLeft, left, footY, f.mono, 8.2f * u, d.flashColor.takeIf { d.flashText != null } ?: p.muted)
+            drawText(canvas, footLeft, left, footBaseline, f.mono, 8.0f * u, d.flashColor.takeIf { d.flashText != null } ?: p.muted)
             if (d.timeTextLower.isNotEmpty()) {
-                drawText(canvas, d.timeTextLower, right, footY, f.mono, 8.2f * u, p.muted, Paint.Align.RIGHT)
+                drawText(canvas, d.timeTextLower, right, footBaseline, f.mono, 8.0f * u, p.muted, Paint.Align.RIGHT)
             }
         }
     }
@@ -590,63 +610,86 @@ internal object WidgetLookRenderer {
         canvas.restore()
         strokeRounded(canvas, card, r, 1f * u, p.border)
 
-        val padX = (if (compact) 14f else 17f) * u
-        val padY = (if (layout == WidgetLayout.MINIMAL) 12f else 13f) * u
+        val hDp = card.height() / u
+        val tight = hDp < 126f
+        val padX = (if (compact) 14f else 16f) * u
+        val padY = (if (tight) 10f else 13f) * u
         val left = card.left + padX
         val right = card.right - padX
+        val top = card.top + padY
+        val bottom = card.bottom - padY
+        val innerH = bottom - top
 
-        // Top row
-        val topCy = card.top + padY + 9f * u
+        val isMin = layout == WidgetLayout.MINIMAL
+        val isFull = layout == WidgetLayout.FULL && !tight
+
+        val headerH = 19f * u
+        val barH = if (isMin) 0f else 4f * u
+        val bottomH = when {
+            isMin -> 0f
+            isFull -> 32f * u
+            else -> (if (tight) 15.5f else 17f) * u
+        }
+
+        val heroSize = (when {
+            isMin -> minOf(50f, hDp * 0.42f)
+            tight -> minOf(36f, hDp * 0.32f)
+            compact -> 40f
+            else -> 46f
+        }) * u
+        val heroCap = capHeightOf(f.spaceBold, heroSize, "82")
+        val fracSize = heroSize * 0.44f
+
+        val sectionsH = headerH + heroCap + barH + bottomH
+        val gaps = if (isMin) 1 else 3
+        val gap = ((innerH - sectionsH) / gaps).coerceIn(4f * u, 16f * u)
+        val totalBlockH = sectionsH + gap * gaps
+        val startY = top + (innerH - totalBlockH).coerceAtLeast(0f) / 2f
+
+        // Header
+        val topCy = startY + headerH / 2f
         val title = if (layout == WidgetLayout.FULL) d.identityUpper else "ATTENDANCE"
-        drawText(canvas, title, left, topCy + 3f * u, f.monoBold, 8.5f * u, p.muted, letterSpacing = 0.12f)
+        drawText(canvas, title, left, topCy + 3f * u, f.monoBold, 8.3f * u, p.muted, letterSpacing = 0.12f)
         var rx = right
-        if (layout != WidgetLayout.MINIMAL) {
-            val icoR = 10.5f * u
-            drawRefreshButton(canvas, rx - icoR, topCy, icoR, u, f.mono, p.border, p.fg2)
+        if (!isMin) {
+            val icoR = 9.5f * u
+            drawRefreshButton(canvas, rx - icoR, topCy, icoR, u, f.monoBold, p.border, p.fg2)
             rx -= icoR * 2f + 6f * u
         }
-        drawPill(canvas, rx, topCy, "● ${d.statusLabel}", f.monoBold, 8f * u, d.statusColor, d.statusBg, d.statusBorder, 99f * u, u, alignRight = true)
+        drawPill(canvas, rx, topCy, "● ${d.statusLabel}", f.monoBold, 7.6f * u, d.statusColor, d.statusBg, d.statusBorder, 99f * u, u, alignRight = true)
 
         // Hero
-        val heroSize = (if (compact) 40f else 46f) * u
-        val fracSize = heroSize * 0.44f
-        val heroBaseline = when (layout) {
-            WidgetLayout.MINIMAL -> card.centerY() + heroSize * 0.44f
-            else -> card.top + padY + 20f * u + heroSize * 0.78f
-        }
+        val heroBaseline = startY + headerH + gap + heroCap
         drawHeroPct(canvas, d.pctInt, d.pctFrac, left, heroBaseline, f.spaceBold, heroSize, f.spaceBold, fracSize, p.fg, d.statusColor, letterSpacing = -0.04f)
-        drawText(canvas, d.ratio, right, heroBaseline - 14f * u, f.monoBold, 11f * u, if (d.hasSnapshot) p.fg else p.muted, Paint.Align.RIGHT)
-        drawText(canvas, d.flashText ?: d.subText, right, heroBaseline - 2.5f * u, f.mono, 8.3f * u, d.flashColor.takeIf { d.flashText != null } ?: p.muted, Paint.Align.RIGHT)
+        drawText(canvas, d.ratio, right, heroBaseline - 13f * u, f.monoBold, (if (tight) 10.5f else 11.2f) * u, if (d.hasSnapshot) p.fg else p.muted, Paint.Align.RIGHT)
+        drawText(canvas, d.flashText ?: d.subText, right, heroBaseline - 1.5f * u, f.mono, (if (tight) 8f else 8.3f) * u, d.flashColor.takeIf { d.flashText != null } ?: p.muted, Paint.Align.RIGHT)
 
-        if (layout == WidgetLayout.MINIMAL) return
+        if (isMin) return
 
         // Progress bar
-        val barY = heroBaseline + 8f * u
-        drawProgressBar(canvas, left, barY, right - left, 4.5f * u, 99f * u, p.track, d.statusColor, d.pctFloat)
+        val barY = heroBaseline + gap
+        drawProgressBar(canvas, left, barY, right - left, barH, 99f * u, p.track, d.statusColor, d.pctFloat)
 
-        if (layout == WidgetLayout.FULL) {
-            // Floating elevated buffer strip with safe skips + up to 2 chips
-            val stripTop = barY + 9f * u
-            val stripBot = (card.bottom - padY + 1f * u).coerceAtLeast(stripTop + 31f * u)
-            val strip = RectF(left, stripTop, right, stripBot)
-            fillRounded(canvas, strip, 13f * u, p.elev)
-            strokeRounded(canvas, strip, 13f * u, 1f * u, p.border)
+        val bottomTop = barY + barH + gap
+        if (isFull) {
+            val strip = RectF(left, bottomTop, right, bottomTop + bottomH)
+            fillRounded(canvas, strip, 11f * u, p.elev)
+            strokeRounded(canvas, strip, 11f * u, 1f * u, p.border)
 
             val stripLabel = when (d.state) {
                 DisplayState.DANGER -> "TO RECOVER"
                 DisplayState.SYNCING -> "STATUS"
                 else -> "SAFE BUFFER"
             }
-            drawText(canvas, stripLabel, strip.left + 11f * u, strip.centerY() - 3f * u, f.monoBold, 7.0f * u, p.muted, letterSpacing = 0.10f)
-            drawText(canvas, d.flashText ?: d.skipsShort, strip.left + 11f * u, strip.centerY() + 9.5f * u, f.spaceBold, 12f * u, d.flashColor.takeIf { d.flashText != null } ?: d.statusColor)
+            drawText(canvas, stripLabel, strip.left + 10f * u, strip.centerY() - 3f * u, f.monoBold, 6.8f * u, p.muted, letterSpacing = 0.10f)
+            drawText(canvas, d.flashText ?: d.skipsShort, strip.left + 10f * u, strip.centerY() + 9f * u, f.spaceBold, 11.5f * u, d.flashColor.takeIf { d.flashText != null } ?: d.statusColor)
 
-            // Right-aligned compact chips (max 2)
             val chipSubset = d.chips.take(if (compact) 1 else 2)
             if (chipSubset.isNotEmpty()) {
-                drawChipsRightAligned(canvas, strip.right - 9f * u, strip.centerY(), chipSubset, f.monoBold, 7.4f * u, 16f * u, 4f * u, u, p)
+                drawChipsRightAligned(canvas, strip.right - 8f * u, strip.centerY(), chipSubset, f.monoBold, 7.2f * u, 16f * u, 4f * u, u, p)
             }
         } else {
-            drawChipRow(canvas, left, barY + 11f * u, right - left, d.chips, d.todayFallback, f.monoBold, 7.8f * u, 16.5f * u, 5f * u, u, poster = false, p = p)
+            drawChipRow(canvas, left, bottomTop, right - left, d.chips, d.todayFallback, f.monoBold, (if (tight) 7.2f else 7.8f) * u, bottomH, 5f * u, u, poster = false, p = p)
         }
     }
 
@@ -668,15 +711,15 @@ internal object WidgetLookRenderer {
         val clip = roundedPath(card, r)
         fillRoundedGradient(canvas, card, r, p.bg1, p.bg2)
 
-        val bandH = 30f * u
+        val hDp = card.height() / u
+        val tight = hDp < 126f
+        val bandH = (if (tight) 25f else 29f) * u
         canvas.save()
         canvas.clipPath(clip)
-        // Inverted top header band
         canvas.drawRect(card.left, card.top, card.right, card.top + bandH, Paint().apply { color = p.accent })
-        // Punched lanyard slot centered inside top of band
         val slotW = 34f * u
-        val slotH = 4f * u
-        val slot = RectF(card.centerX() - slotW / 2f, card.top + 5f * u, card.centerX() + slotW / 2f, card.top + 5f * u + slotH)
+        val slotH = 3.5f * u
+        val slot = RectF(card.centerX() - slotW / 2f, card.top + 4.5f * u, card.centerX() + slotW / 2f, card.top + 4.5f * u + slotH)
         canvas.drawRoundRect(slot, slotH / 2f, slotH / 2f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = withAlpha(p.accentFg, 0.28f) })
         canvas.restore()
         strokeRounded(canvas, card, r, 1f * u, p.border)
@@ -685,36 +728,49 @@ internal object WidgetLookRenderer {
         val left = card.left + padX
         val right = card.right - padX
 
-        // Band text
-        val bandTextY = card.top + bandH - 8f * u
+        val bandTextY = card.top + bandH - (if (tight) 6.5f else 7.5f) * u
         val bandTitle = if (compact) d.firstNameUpper else "${d.firstNameUpper} · ${d.rollUpper}"
-        drawText(canvas, bandTitle, left, bandTextY, f.monoBold, 8.6f * u, p.accentFg, letterSpacing = 0.08f)
-        drawText(canvas, d.statusLabel, right, bandTextY, f.monoBold, 8.2f * u, withAlpha(p.accentFg, 0.78f), Paint.Align.RIGHT, letterSpacing = 0.08f)
+        drawText(canvas, bandTitle, left, bandTextY, f.monoBold, (if (tight) 8.0f else 8.6f) * u, p.accentFg, letterSpacing = 0.08f)
+        drawText(canvas, d.statusLabel, right, bandTextY, f.monoBold, (if (tight) 7.6f else 8.2f) * u, withAlpha(p.accentFg, 0.78f), Paint.Align.RIGHT, letterSpacing = 0.08f)
 
-        // Body
-        val bodyTop = card.top + bandH + 10f * u
-        val heroSize = (if (compact) 42f else 48f) * u
+        val isMin = layout == WidgetLayout.MINIMAL
+        val padY = (if (tight) 10f else 13f) * u
+        val bodyTop = card.top + bandH + padY
+        val bodyBottom = card.bottom - padY
+        val innerH = (bodyBottom - bodyTop).coerceAtLeast(24f * u)
+
+        val heroSize = (when {
+            isMin -> minOf(48f, (bodyBottom - bodyTop) / u * 0.56f)
+            tight -> minOf(35f, hDp * 0.30f)
+            compact -> 40f
+            else -> 46f
+        }) * u
+        val heroCap = capHeightOf(f.archivoBlack, heroSize, "82")
         val fracSize = heroSize * 0.44f
-        val heroBaseline = when (layout) {
-            WidgetLayout.MINIMAL -> (card.top + bandH + card.bottom) / 2f + heroSize * 0.36f
-            else -> bodyTop + heroSize * 0.78f
-        }
+
+        val barH = if (isMin) 0f else 5f * u
+        val chipH = if (isMin) 0f else (if (tight) 15.5f else 17f) * u
+
+        val sectionsH = heroCap + barH + chipH
+        val gaps = if (isMin) 0 else 2
+        val gap = if (gaps > 0) ((innerH - sectionsH) / gaps).coerceIn(5f * u, 16f * u) else 0f
+        val startY = bodyTop + (innerH - (sectionsH + gap * gaps)).coerceAtLeast(0f) / 2f
+
+        val heroBaseline = startY + heroCap
         drawHeroPct(canvas, d.pctInt, d.pctFrac, left, heroBaseline, f.archivoBlack, heroSize, f.archivoBlack, fracSize, p.fg, d.statusColor, letterSpacing = -0.03f)
-        drawText(canvas, d.ratioSpaced, right, heroBaseline - 14f * u, f.monoBold, 11.5f * u, if (d.hasSnapshot) p.fg else p.muted, Paint.Align.RIGHT)
-        drawText(canvas, d.flashText ?: d.skipsShort, right, heroBaseline - 2f * u, f.monoBold, 9f * u, d.flashColor.takeIf { d.flashText != null } ?: d.statusColor, Paint.Align.RIGHT)
+        drawText(canvas, d.ratioSpaced, right, heroBaseline - 13f * u, f.monoBold, (if (tight) 10.5f else 11.5f) * u, if (d.hasSnapshot) p.fg else p.muted, Paint.Align.RIGHT)
+        drawText(canvas, d.flashText ?: d.skipsShort, right, heroBaseline - 1.5f * u, f.monoBold, (if (tight) 8.2f else 9f) * u, d.flashColor.takeIf { d.flashText != null } ?: d.statusColor, Paint.Align.RIGHT)
 
-        if (layout == WidgetLayout.MINIMAL) return
+        if (isMin) return
 
-        // Square-ish 6dp monochrome bar
-        val barY = heroBaseline + 10f * u
-        drawProgressBar(canvas, left, barY, right - left, 5.5f * u, 3.5f * u, p.track, p.fg, d.pctFloat)
+        val barY = heroBaseline + gap
+        drawProgressBar(canvas, left, barY, right - left, barH, 3f * u, p.track, p.fg, d.pctFloat)
 
-        // Chips + timestamp footer
-        val rowY = (card.bottom - 12f * u - 16.5f * u).coerceAtLeast(barY + 11f * u)
+        val rowY = barY + barH + gap
         val availW = if (layout == WidgetLayout.FULL && d.timeText.isNotEmpty()) right - left - 38f * u else right - left
-        drawChipRow(canvas, left, rowY, availW, d.chips, d.todayFallback, f.monoBold, 7.8f * u, 16.5f * u, 5f * u, u, poster = false, p = p)
+        drawChipRow(canvas, left, rowY, availW, d.chips, d.todayFallback, f.monoBold, (if (tight) 7.2f else 7.8f) * u, chipH, 5f * u, u, poster = false, p = p)
         if (layout == WidgetLayout.FULL && d.timeText.isNotEmpty()) {
-            drawText(canvas, d.timeText, right, rowY + 11.5f * u, f.mono, 8.5f * u, p.muted, Paint.Align.RIGHT)
+            drawText(canvas, d.timeText, right, rowY + chipH * 0.72f, f.mono, 8.2f * u, p.muted, Paint.Align.RIGHT)
         }
     }
 
@@ -738,7 +794,6 @@ internal object WidgetLookRenderer {
 
         canvas.save()
         canvas.clipPath(clip)
-        // Subtle 20dp grid
         val gridPaint = Paint().apply {
             color = if (p.isLight) 0x08000000 else 0x07FFFFFF
             strokeWidth = 1f * u
@@ -753,7 +808,6 @@ internal object WidgetLookRenderer {
             canvas.drawLine(card.left, gy, card.right, gy, gridPaint)
             gy += 20f * u
         }
-        // Dark magnetic stripe across top
         val stripeH = 5f * u
         canvas.drawRect(card.left, card.top, card.right, card.top + stripeH, Paint().apply {
             color = if (p.isLight) 0x24121216 else 0xFF050506.toInt()
@@ -762,7 +816,6 @@ internal object WidgetLookRenderer {
             color = p.border
             strokeWidth = 1f * u
         })
-        // Dog-ear triangle corner fold
         val foldSize = 18f * u
         val fold = Path().apply {
             moveTo(card.right - foldSize, card.top)
@@ -776,42 +829,61 @@ internal object WidgetLookRenderer {
         canvas.restore()
         strokeRounded(canvas, card, r, 1f * u, p.border)
 
+        val hDp = card.height() / u
+        val tight = hDp < 126f
         val padX = (if (compact) 14f else 16f) * u
+        val padTop = stripeH + (if (tight) 8f else 11f) * u
+        val padBot = (if (tight) 10f else 13f) * u
         val left = card.left + padX
         val right = card.right - padX
+        val top = card.top + padTop
+        val bottom = card.bottom - padBot
+        val innerH = bottom - top
 
-        val topY = card.top + 20f * u
-        drawText(canvas, "01/ ATTENDANCE", left, topY, f.monoBold, 8.2f * u, p.muted, letterSpacing = 0.11f)
-        drawText(canvas, "↻ TAP", right - 12f * u, topY, f.monoBold, 8f * u, p.fg2, Paint.Align.RIGHT)
+        val isMin = layout == WidgetLayout.MINIMAL
+        val headerH = 12f * u
+        val barH = if (isMin) 0f else 4f * u
+        val chipH = if (isMin) 0f else (if (tight) 15.5f else 17f) * u
 
-        val heroSize = (if (compact) 40f else 46f) * u
+        val heroSize = (when {
+            isMin -> minOf(48f, hDp * 0.42f)
+            tight -> minOf(35f, hDp * 0.30f)
+            compact -> 39f
+            else -> 44f
+        }) * u
+        val heroCap = capHeightOf(f.monoBold, heroSize, "82")
         val fracSize = heroSize * 0.45f
-        val heroBaseline = when (layout) {
-            WidgetLayout.MINIMAL -> card.centerY() + heroSize * 0.46f
-            else -> topY + heroSize * 0.90f + 8f * u
-        }
+
+        val sectionsH = headerH + heroCap + barH + chipH
+        val gaps = if (isMin) 1 else 3
+        val gap = ((innerH - sectionsH) / gaps).coerceIn(5f * u, 16f * u)
+        val startY = top + (innerH - (sectionsH + gap * gaps)).coerceAtLeast(0f) / 2f
+
+        val topY = startY + headerH * 0.85f
+        drawText(canvas, "01/ ATTENDANCE", left, topY, f.monoBold, 8.0f * u, p.muted, letterSpacing = 0.11f)
+        drawText(canvas, "↻ TAP", right - 12f * u, topY, f.monoBold, 7.8f * u, p.fg2, Paint.Align.RIGHT)
+
+        val heroBaseline = startY + headerH + gap + heroCap
         drawHeroPct(canvas, d.pctInt, d.pctFrac, left, heroBaseline, f.monoBold, heroSize, f.monoBold, fracSize, p.fg, d.statusColor, letterSpacing = -0.04f)
-        // Right side: square pill + skips line
-        drawPill(canvas, right, heroBaseline - 22f * u, d.statusLabel, f.monoBold, 8f * u, d.statusColor, d.statusBg, d.statusBorder, 5f * u, u, alignRight = true)
-        drawText(canvas, d.flashText ?: d.skipsShort, right, heroBaseline - 3f * u, f.mono, 8.5f * u, d.flashColor.takeIf { d.flashText != null } ?: p.muted, Paint.Align.RIGHT)
+        drawPill(canvas, right, heroBaseline - (if (tight) 18f else 21f) * u, d.statusLabel, f.monoBold, 7.6f * u, d.statusColor, d.statusBg, d.statusBorder, 5f * u, u, alignRight = true)
+        drawText(canvas, d.flashText ?: d.skipsShort, right, heroBaseline - 1.5f * u, f.mono, (if (tight) 8f else 8.5f) * u, d.flashColor.takeIf { d.flashText != null } ?: p.muted, Paint.Align.RIGHT)
 
-        if (layout == WidgetLayout.MINIMAL) return
+        if (isMin) return
 
-        val barY = heroBaseline + 10f * u
-        drawProgressBar(canvas, left, barY, right - left, 4.5f * u, 99f * u, p.track, d.statusColor, d.pctFloat)
+        val barY = heroBaseline + gap
+        drawProgressBar(canvas, left, barY, right - left, barH, 99f * u, p.track, d.statusColor, d.pctFloat)
 
-        if (layout == WidgetLayout.FULL) {
-            val rowY = (card.bottom - 12f * u - 16.5f * u).coerceAtLeast(barY + 11f * u)
-            drawChipRow(canvas, left, rowY, right - left, d.chips, d.todayFallback, f.monoBold, 7.8f * u, 16.5f * u, 5f * u, u, poster = false, p = p)
-        } else {
-            val metaY = (card.bottom - 12f * u).coerceAtLeast(barY + 18f * u)
-            drawText(canvas, "ATT / HELD", left, metaY, f.monoBold, 7.5f * u, p.muted, letterSpacing = 0.10f)
-            drawText(canvas, d.ratioSpaced, right, metaY, f.monoBold, 10f * u, p.fg2, Paint.Align.RIGHT)
+        val rowY = barY + barH + gap
+        val showRatio = layout == WidgetLayout.FULL && !compact
+        val availW = if (showRatio) right - left - 60f * u else right - left
+        drawChipRow(canvas, left, rowY, availW, d.chips, d.todayFallback, f.monoBold, (if (tight) 7.2f else 7.8f) * u, chipH, 5f * u, u, poster = false, p = p)
+        if (showRatio) {
+            drawText(canvas, d.ratio, right, rowY + chipH * 0.72f, f.monoBold, 9.2f * u, p.fg2, Paint.Align.RIGHT)
         }
     }
 
     // =========================================================================
-    // 5. WALLET PASS — Boarding Ticket (true transparent C-cutouts + barcode)
+    // 5. WALLET PASS — Boarding Ticket (C-cutouts + chips + barcode)
     // =========================================================================
 
     private fun drawWallet(
@@ -825,31 +897,28 @@ internal object WidgetLookRenderer {
         compact: Boolean,
     ) {
         val r = 18f * u
+        val hDp = card.height() / u
+        val tight = hDp < 130f
+        val showBarcode = layout == WidgetLayout.FULL && hDp >= 148f
         val padX = (if (compact) 14f else 16f) * u
         val left = card.left + padX
         val right = card.right - padX
 
         val isMin = layout == WidgetLayout.MINIMAL
-        val notchR = 8.5f * u
-        val perfY = when (layout) {
-            WidgetLayout.FULL -> card.top + card.height() * 0.56f
-            WidgetLayout.STANDARD -> card.top + card.height() * 0.62f
-            WidgetLayout.MINIMAL -> card.bottom // no perforation on minimal
+        val notchR = (if (tight) 7f else 8.5f) * u
+        val perfRatio = when {
+            isMin -> 1f
+            showBarcode -> 0.50f
+            else -> 0.54f
         }
+        val perfY = if (isMin) card.bottom else card.top + card.height() * perfRatio
 
-        val ticketPath = if (isMin) {
-            roundedPath(card, r)
-        } else {
-            walletTicketPath(card, r, perfY, notchR)
-        }
-
-        // Fill card body
+        val ticketPath = if (isMin) roundedPath(card, r) else walletTicketPath(card, r, perfY, notchR)
         val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             shader = LinearGradient(0f, card.top, 0f, card.bottom, p.bg1, p.bg2, Shader.TileMode.CLAMP)
         }
         canvas.drawPath(ticketPath, bgPaint)
 
-        // Subtle tinted lower stub + dashed perforation
         if (!isMin) {
             canvas.save()
             canvas.clipPath(ticketPath)
@@ -864,7 +933,6 @@ internal object WidgetLookRenderer {
             canvas.drawLine(card.left + notchR + 5f * u, perfY, card.right - notchR - 5f * u, perfY, dash)
         }
 
-        // Outer contoured border (follows rounded corners AND C-cutouts!)
         canvas.drawPath(
             ticketPath,
             Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -874,70 +942,91 @@ internal object WidgetLookRenderer {
             },
         )
 
-        // Top stub content
-        val topLabelY = card.top + (if (isMin) 20f else 18f) * u
-        drawText(canvas, "BOARDING PASS · VIIT", left, topLabelY, f.monoBold, 7.8f * u, p.muted, letterSpacing = 0.11f)
-        drawText(canvas, d.skipPrefix, right, topLabelY, f.monoBold, 7.8f * u, p.muted, Paint.Align.RIGHT, letterSpacing = 0.11f)
+        // Top stub evenly padded between card.top and perfY
+        val stubPadTop = (if (tight) 9f else 11f) * u
+        val stubPadBot = (if (tight) 7f else 9f) * u
+        val stubBottom = if (isMin) card.bottom - 12f * u else perfY - stubPadBot
+        val stubTop = card.top + stubPadTop
+        val stubH = (stubBottom - stubTop).coerceAtLeast(24f * u)
 
+        val eyebrowH = 9f * u
+        val barH = if (isMin) 0f else 3.8f * u
         val heroSize = (when {
-            isMin -> 46f
-            compact -> 38f
-            else -> 42f
+            isMin -> minOf(48f, hDp * 0.42f)
+            tight -> minOf(30f, stubH / u * 0.50f)
+            compact -> 34f
+            else -> 38f
         }) * u
+        val heroCap = capHeightOf(f.archivoBlack, heroSize, "82")
         val fracSize = heroSize * 0.44f
-        val heroBaseline = if (isMin) card.centerY() + heroSize * 0.45f else topLabelY + heroSize * 0.86f + 3f * u
+        val topGaps = if (isMin) 1 else 2
+        val topGap = ((stubH - (eyebrowH + heroCap + barH)) / topGaps).coerceIn(3f * u, 10f * u)
+        val topStart = stubTop + (stubH - (eyebrowH + heroCap + barH + topGap * topGaps)).coerceAtLeast(0f) / 2f
+
+        val topLabelY = topStart + eyebrowH * 0.85f
+        drawText(canvas, "BOARDING PASS · VIIT", left, topLabelY, f.monoBold, 7.4f * u, p.muted, letterSpacing = 0.11f)
+        drawText(canvas, d.skipPrefix, right, topLabelY, f.monoBold, 7.4f * u, p.muted, Paint.Align.RIGHT, letterSpacing = 0.11f)
+
+        val heroBaseline = topStart + eyebrowH + topGap + heroCap
         drawHeroPct(canvas, d.pctInt, d.pctFrac, left, heroBaseline, f.archivoBlack, heroSize, f.archivoBlack, fracSize, p.fg, d.statusColor)
 
-        val skipSize = (if (isMin) 34f else 29f) * u
+        val skipSize = (heroSize * 0.68f)
         drawText(canvas, d.skipNum, right, heroBaseline - 7f * u, f.archivoBlack, skipSize, d.statusColor, Paint.Align.RIGHT)
-        drawText(canvas, "PERIODS", right, heroBaseline + 1.5f * u, f.monoBold, 7.0f * u, p.muted, Paint.Align.RIGHT, letterSpacing = 0.10f)
+        drawText(canvas, "PERIODS", right, heroBaseline + 1.5f * u, f.monoBold, 6.8f * u, p.muted, Paint.Align.RIGHT, letterSpacing = 0.10f)
 
         if (isMin) return
 
-        // Progress rail inside top stub
-        val barY = (perfY - 12f * u).coerceAtLeast(heroBaseline + 6f * u)
-        drawProgressBar(canvas, left, barY, right - left, 4f * u, 2.5f * u, p.track, d.statusColor, d.pctFloat)
+        val barY = heroBaseline + topGap
+        drawProgressBar(canvas, left, barY, right - left, barH, 2.5f * u, p.track, d.statusColor, d.pctFloat)
 
-        // Bottom stub: 3 columns (PRESENT, STATUS, PASS ID)
-        val colLabelY = perfY + 15f * u
-        val colValY = colLabelY + 12f * u
-        drawText(canvas, "PRESENT", left, colLabelY, f.monoBold, 7.0f * u, p.muted, letterSpacing = 0.10f)
-        drawText(canvas, d.ratio, left, colValY, f.monoBold, 10.5f * u, p.fg)
+        // Bottom stub: 3 columns + TODAY CHIPS (+ compact barcode when tall enough)
+        val botPadTop = (if (tight) 7f else 9f) * u
+        val botPadBot = (if (tight) 8f else 10f) * u
+        val botTop = perfY + botPadTop
+        val botBottom = card.bottom - botPadBot
+        val botH = (botBottom - botTop).coerceAtLeast(20f * u)
+
+        val colsH = 19f * u
+        val chipH = (if (tight) 14.5f else 16f) * u
+        val bcH = if (showBarcode) 10f * u else 0f
+        val botGaps = if (showBarcode) 2 else 1
+        val botGap = ((botH - (colsH + chipH + bcH)) / botGaps).coerceIn(3.5f * u, 9f * u)
+        val botStart = botTop + (botH - (colsH + chipH + bcH + botGap * botGaps)).coerceAtLeast(0f) / 2f
+
+        val colLabelY = botStart + 6.5f * u
+        val colValY = colLabelY + 11.5f * u
+        drawText(canvas, "PRESENT", left, colLabelY, f.monoBold, 6.8f * u, p.muted, letterSpacing = 0.10f)
+        drawText(canvas, d.ratio, left, colValY, f.monoBold, 10.0f * u, p.fg)
 
         val midX = card.centerX()
-        drawText(canvas, "STATUS", midX, colLabelY, f.monoBold, 7.0f * u, p.muted, Paint.Align.CENTER, letterSpacing = 0.10f)
-        drawText(canvas, d.flashText?.uppercase(Locale.US) ?: d.statusLabel, midX, colValY, f.monoBold, 10.2f * u, d.flashColor.takeIf { d.flashText != null } ?: d.statusColor, Paint.Align.CENTER)
+        drawText(canvas, "STATUS", midX, colLabelY, f.monoBold, 6.8f * u, p.muted, Paint.Align.CENTER, letterSpacing = 0.10f)
+        drawText(canvas, d.flashText?.uppercase(Locale.US) ?: d.statusLabel, midX, colValY, f.monoBold, 9.8f * u, d.flashColor.takeIf { d.flashText != null } ?: d.statusColor, Paint.Align.CENTER)
 
-        drawText(canvas, "PASS ID", right, colLabelY, f.monoBold, 7.0f * u, p.muted, Paint.Align.RIGHT, letterSpacing = 0.10f)
-        drawText(canvas, d.passId, right, colValY, f.monoBold, 10.5f * u, p.fg, Paint.Align.RIGHT)
+        drawText(canvas, "PASS ID", right, colLabelY, f.monoBold, 6.8f * u, p.muted, Paint.Align.RIGHT, letterSpacing = 0.10f)
+        drawText(canvas, d.passId, right, colValY, f.monoBold, 10.0f * u, p.fg, Paint.Align.RIGHT)
 
-        if (layout == WidgetLayout.FULL) {
-            // Repeating barcode bars
-            val bcTop = colValY + 7f * u
-            val bcBot = (card.bottom - 10f * u).coerceAtLeast(bcTop + 10f * u)
-            drawBarcode(canvas, left, bcTop, right - left, bcBot - bcTop, u, withAlpha(p.fg, 0.80f))
+        val chipsY = botStart + colsH + botGap
+        drawChipRow(canvas, left, chipsY, right - left, d.chips, d.todayFallback, f.monoBold, (if (tight) 7.0f else 7.4f) * u, chipH, 4.5f * u, u, poster = false, p = p)
+
+        if (showBarcode) {
+            val bcY = chipsY + chipH + botGap
+            drawBarcode(canvas, left, bcY, right - left, bcH, u, withAlpha(p.fg, 0.78f))
         }
     }
 
     private fun walletTicketPath(rect: RectF, r: Float, perfY: Float, notchR: Float): Path {
         return Path().apply {
-            // Top-left corner → top edge → top-right corner
             moveTo(rect.left + r, rect.top)
             lineTo(rect.right - r, rect.top)
             arcTo(RectF(rect.right - 2 * r, rect.top, rect.right, rect.top + 2 * r), -90f, 90f, false)
-            // Right edge down to notch, inward semicircular arc
             lineTo(rect.right, perfY - notchR)
             arcTo(RectF(rect.right - notchR, perfY - notchR, rect.right + notchR, perfY + notchR), -90f, -180f, false)
-            // Lower right edge → bottom-right corner
             lineTo(rect.right, rect.bottom - r)
             arcTo(RectF(rect.right - 2 * r, rect.bottom - 2 * r, rect.right, rect.bottom), 0f, 90f, false)
-            // Bottom edge → bottom-left corner
             lineTo(rect.left + r, rect.bottom)
             arcTo(RectF(rect.left, rect.bottom - 2 * r, rect.left + 2 * r, rect.bottom), 90f, 90f, false)
-            // Left edge up to notch, inward semicircular arc
             lineTo(rect.left, perfY + notchR)
             arcTo(RectF(rect.left - notchR, perfY - notchR, rect.left + notchR, perfY + notchR), 90f, -180f, false)
-            // Upper left edge → top-left corner
             lineTo(rect.left, rect.top + r)
             arcTo(RectF(rect.left, rect.top, rect.left + 2 * r, rect.top + 2 * r), 180f, 90f, false)
             close()
@@ -951,8 +1040,7 @@ internal object WidgetLookRenderer {
         var i = 0
         while (cx < x + w) {
             val barW = pattern[i % pattern.size] * u
-            val drawBar = (i % 2 == 0)
-            if (drawBar) {
+            if (i % 2 == 0) {
                 canvas.drawRect(cx, y, minOf(cx + barW, x + w), y + h, paint)
             }
             cx += barW
@@ -983,7 +1071,6 @@ internal object WidgetLookRenderer {
 
         canvas.save()
         canvas.clipPath(clip)
-        // Diagonal silver titanium sheen + radial glare hotspot
         val glare = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             shader = RadialGradient(
                 card.left + card.width() * 0.28f,
@@ -1006,7 +1093,6 @@ internal object WidgetLookRenderer {
         canvas.drawRect(card, sheen)
         canvas.restore()
 
-        // Brushed titanium gradient border
         val rimPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
             strokeWidth = 1.1f * u
@@ -1023,33 +1109,51 @@ internal object WidgetLookRenderer {
         }
         canvas.drawRoundRect(card, r, r, rimPaint)
 
-        val padX = (if (compact) 14f else 17f) * u
-        val padY = (if (layout == WidgetLayout.MINIMAL) 12f else 14f) * u
+        val hDp = card.height() / u
+        val tight = hDp < 126f
+        val padX = (if (compact) 14f else 16f) * u
+        val padY = (if (tight) 10f else 13f) * u
         val left = card.left + padX
         val right = card.right - padX
+        val top = card.top + padY
+        val bottom = card.bottom - padY
+        val innerH = bottom - top
 
-        val topCy = card.top + padY + 8f * u
-        drawText(canvas, "TITANIUM · ${d.rarity}", left, topCy + 3f * u, f.monoBold, 8.2f * u, p.muted, letterSpacing = 0.12f)
-        drawPill(canvas, right, topCy, "● ${d.rarity} · ${d.statusLabel}", f.monoBold, 7.8f * u, d.statusColor, d.statusBg, d.statusBorder, 99f * u, u, alignRight = true)
+        val isMin = layout == WidgetLayout.MINIMAL
+        val headerH = 18f * u
+        val barH = if (isMin) 0f else 4.5f * u
+        val chipH = if (isMin) 0f else (if (tight) 15.5f else 17f) * u
 
-        val heroSize = (if (compact) 44f else 52f) * u
+        val heroSize = (when {
+            isMin -> minOf(52f, hDp * 0.44f)
+            tight -> minOf(36f, hDp * 0.32f)
+            compact -> 42f
+            else -> 48f
+        }) * u
+        val heroCap = capHeightOf(f.spaceBold, heroSize, "82")
         val fracSize = heroSize * 0.42f
-        val heroBaseline = when (layout) {
-            WidgetLayout.MINIMAL -> card.centerY() + heroSize * 0.44f
-            else -> card.top + padY + 20f * u + heroSize * 0.80f
-        }
+
+        val sectionsH = headerH + heroCap + barH + chipH
+        val gaps = if (isMin) 1 else 3
+        val gap = ((innerH - sectionsH) / gaps).coerceIn(5f * u, 16f * u)
+        val startY = top + (innerH - (sectionsH + gap * gaps)).coerceAtLeast(0f) / 2f
+
+        val topCy = startY + headerH / 2f
+        drawText(canvas, "TITANIUM · ${d.rarity}", left, topCy + 3f * u, f.monoBold, 8.0f * u, p.muted, letterSpacing = 0.12f)
+        drawPill(canvas, right, topCy, "● ${d.rarity} · ${d.statusLabel}", f.monoBold, 7.6f * u, d.statusColor, d.statusBg, d.statusBorder, 99f * u, u, alignRight = true)
+
+        val heroBaseline = startY + headerH + gap + heroCap
         drawHeroPct(canvas, d.pctInt, d.pctFrac, left, heroBaseline, f.spaceBold, heroSize, f.spaceBold, fracSize, p.fg, d.statusColor, letterSpacing = -0.04f)
-        drawText(canvas, d.ratioSpaced, right, heroBaseline - 14f * u, f.monoBold, 11.5f * u, if (d.hasSnapshot) p.fg else p.muted, Paint.Align.RIGHT)
-        drawText(canvas, d.flashText ?: d.skipsShort, right, heroBaseline - 2.5f * u, f.mono, 8.5f * u, d.flashColor.takeIf { d.flashText != null } ?: p.muted, Paint.Align.RIGHT)
+        drawText(canvas, d.ratioSpaced, right, heroBaseline - 13f * u, f.monoBold, (if (tight) 10.5f else 11.5f) * u, if (d.hasSnapshot) p.fg else p.muted, Paint.Align.RIGHT)
+        drawText(canvas, d.flashText ?: d.skipsShort, right, heroBaseline - 1.5f * u, f.mono, (if (tight) 8f else 8.5f) * u, d.flashColor.takeIf { d.flashText != null } ?: p.muted, Paint.Align.RIGHT)
 
-        if (layout == WidgetLayout.MINIMAL) return
+        if (isMin) return
 
-        // Metallic progress bar
-        val barY = heroBaseline + 10f * u
-        val barRect = RectF(left, barY, right, barY + 5f * u)
+        val barY = heroBaseline + gap
+        val barRect = RectF(left, barY, right, barY + barH)
         fillRounded(canvas, barRect, 99f * u, p.track)
         if (d.pctFloat > 0f) {
-            val fillRect = RectF(left, barY, left + (right - left) * d.pctFloat, barY + 5f * u)
+            val fillRect = RectF(left, barY, left + (right - left) * d.pctFloat, barY + barH)
             val metalFill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 shader = LinearGradient(
                     fillRect.left, fillRect.top, fillRect.right, fillRect.top,
@@ -1061,15 +1165,11 @@ internal object WidgetLookRenderer {
             canvas.drawRoundRect(fillRect, 99f * u, 99f * u, metalFill)
         }
 
-        if (layout == WidgetLayout.FULL) {
-            val rowY = (card.bottom - padY - 16.5f * u).coerceAtLeast(barY + 11f * u)
-            drawChipRow(canvas, left, rowY, right - left, d.chips, d.todayFallback, f.monoBold, 7.8f * u, 16.5f * u, 5f * u, u, poster = false, p = p)
-        } else {
-            val metaY = (card.bottom - padY + 1f * u).coerceAtLeast(barY + 17f * u)
-            drawText(canvas, d.subText.uppercase(Locale.US), left, metaY, f.monoBold, 7.6f * u, p.muted, letterSpacing = 0.10f)
-            if (d.timeText.isNotEmpty()) {
-                drawText(canvas, d.timeText, right, metaY, f.mono, 8.2f * u, p.muted, Paint.Align.RIGHT)
-            }
+        val rowY = barY + barH + gap
+        val availW = if (layout == WidgetLayout.FULL && d.timeText.isNotEmpty()) right - left - 38f * u else right - left
+        drawChipRow(canvas, left, rowY, availW, d.chips, d.todayFallback, f.monoBold, (if (tight) 7.2f else 7.8f) * u, chipH, 5f * u, u, poster = false, p = p)
+        if (layout == WidgetLayout.FULL && d.timeText.isNotEmpty()) {
+            drawText(canvas, d.timeText, right, rowY + chipH * 0.72f, f.mono, 8.2f * u, p.muted, Paint.Align.RIGHT)
         }
     }
 
@@ -1091,59 +1191,75 @@ internal object WidgetLookRenderer {
         fillRoundedGradient(canvas, card, r, p.bg1, p.bg2)
         strokeRounded(canvas, card, r, 1.5f * u, p.border)
 
+        val hDp = card.height() / u
+        val tight = hDp < 126f
         val padX = (if (compact) 13f else 15f) * u
-        val padY = (if (layout == WidgetLayout.MINIMAL) 11f else 12f) * u
+        val padY = (if (tight) 10f else 12f) * u
         val left = card.left + padX
         val right = card.right - padX
+        val top = card.top + padY
+        val bottom = card.bottom - padY
+        val innerH = bottom - top
 
-        // Top row: inverted stamp + bold status word
-        val topCy = card.top + padY + 7.5f * u
-        drawStamp(canvas, left, topCy, "01 / LIVE", f.monoBold, 7.8f * u, p.accent, p.accentFg, u, alignRight = false)
-        drawText(canvas, d.statusLabel, right, topCy + 3f * u, f.monoBold, 8.8f * u, d.statusColor, Paint.Align.RIGHT, letterSpacing = 0.08f)
+        val isMin = layout == WidgetLayout.MINIMAL
+        val headerH = 15f * u
+        val divH = if (isMin) 0f else 1.5f * u
+        val chipH = if (isMin) 0f else (if (tight) 15.5f else 17f) * u
 
-        // Hero: huge condensed Anton number + ratio + inverted skip stamp
-        val heroSize = (if (compact) 56f else 66f) * u
+        val heroSize = (when {
+            isMin -> minOf(62f, hDp * 0.52f)
+            tight -> minOf(44f, hDp * 0.40f)
+            compact -> 52f
+            else -> 60f
+        }) * u
+        val heroCap = capHeightOf(f.anton, heroSize, "82")
         val fracSize = heroSize * 0.44f
-        val heroBaseline = when (layout) {
-            WidgetLayout.MINIMAL -> card.centerY() + heroSize * 0.46f
-            else -> card.top + padY + 17f * u + heroSize * 0.84f
-        }
+
+        val sectionsH = headerH + heroCap + divH + chipH
+        val gaps = if (isMin) 1 else 3
+        val gap = ((innerH - sectionsH) / gaps).coerceIn(5f * u, 16f * u)
+        val startY = top + (innerH - (sectionsH + gap * gaps)).coerceAtLeast(0f) / 2f
+
+        val topCy = startY + headerH / 2f
+        drawStamp(canvas, left, topCy, "01 / LIVE", f.monoBold, 7.6f * u, p.accent, p.accentFg, u, alignRight = false)
+        drawText(canvas, d.statusLabel, right, topCy + 3f * u, f.monoBold, 8.6f * u, d.statusColor, Paint.Align.RIGHT, letterSpacing = 0.08f)
+
+        val heroBaseline = startY + headerH + gap + heroCap
         drawHeroPct(canvas, d.pctInt, d.pctFrac, left, heroBaseline, f.anton, heroSize, f.anton, fracSize, p.fg, p.fg)
 
-        drawText(canvas, d.ratio, right, heroBaseline - 22f * u, f.monoBold, 11f * u, if (d.hasSnapshot) p.fg else p.muted, Paint.Align.RIGHT)
+        drawText(canvas, d.ratio, right, heroBaseline - 21f * u, f.monoBold, (if (tight) 10.2f else 11f) * u, if (d.hasSnapshot) p.fg else p.muted, Paint.Align.RIGHT)
         val stampLabel = d.flashText?.uppercase(Locale.US) ?: "${d.skipPrefix} ${d.skipNum}"
-        drawStamp(canvas, right, heroBaseline - 8f * u, stampLabel, f.monoBold, 7.8f * u, p.accent, p.accentFg, u, alignRight = true)
+        drawStamp(canvas, right, heroBaseline - 7.5f * u, stampLabel, f.monoBold, 7.6f * u, p.accent, p.accentFg, u, alignRight = true)
 
-        if (layout == WidgetLayout.MINIMAL) return
+        if (isMin) return
 
-        // Sharp horizontal divider rule
-        val divY = (card.bottom - padY - 24f * u).coerceAtLeast(heroBaseline + 8f * u)
+        val divY = heroBaseline + gap
         canvas.drawLine(left, divY, right, divY, Paint().apply {
             color = p.border
-            strokeWidth = 1.5f * u
+            strokeWidth = divH
         })
 
-        if (layout == WidgetLayout.FULL) {
-            val rowY = divY + 8f * u
-            val availW = if (d.timeText.isNotEmpty()) right - left - 36f * u else right - left
-            drawChipRow(canvas, left, rowY, availW, d.chips, d.todayFallback, f.monoBold, 7.8f * u, 16.5f * u, 5f * u, u, poster = true, p = p)
-            if (d.timeText.isNotEmpty()) {
-                drawText(canvas, d.timeText, right, rowY + 11.5f * u, f.monoBold, 8.2f * u, p.muted, Paint.Align.RIGHT)
-            }
-        } else {
-            val barY = divY + 10f * u
-            val barRect = RectF(left, barY, right, barY + 6f * u)
-            fillRounded(canvas, barRect, 1f * u, p.track)
-            strokeRounded(canvas, barRect, 1f * u, 1f * u, p.border)
-            if (d.pctFloat > 0f) {
-                canvas.drawRect(left, barY, left + (right - left) * d.pctFloat, barY + 6f * u, Paint().apply { color = p.fg })
-            }
+        val rowY = divY + divH + gap
+        val availW = if (layout == WidgetLayout.FULL && d.timeText.isNotEmpty()) right - left - 36f * u else right - left
+        drawChipRow(canvas, left, rowY, availW, d.chips, d.todayFallback, f.monoBold, (if (tight) 7.2f else 7.8f) * u, chipH, 5f * u, u, poster = true, p = p)
+        if (layout == WidgetLayout.FULL && d.timeText.isNotEmpty()) {
+            drawText(canvas, d.timeText, right, rowY + chipH * 0.72f, f.monoBold, 8.0f * u, p.muted, Paint.Align.RIGHT)
         }
     }
 
     // =========================================================================
     // Drawing Helpers
     // =========================================================================
+
+    private fun capHeightOf(typeface: Typeface, textSize: Float, sample: String = "8"): Float {
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            this.typeface = typeface
+            this.textSize = textSize
+        }
+        val bounds = android.graphics.Rect()
+        paint.getTextBounds(sample, 0, sample.length, bounds)
+        return bounds.height().toFloat().coerceAtLeast(textSize * 0.65f)
+    }
 
     private fun drawHeroPct(
         canvas: Canvas,
