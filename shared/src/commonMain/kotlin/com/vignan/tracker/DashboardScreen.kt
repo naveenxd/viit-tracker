@@ -501,12 +501,13 @@ private fun HeroAttendanceCard(
                         val pctText = formatPercentage(overallPercentage)
                         val intPart = pctText.substringBefore('.')
                         val fracPart = if ('.' in pctText) "." + pctText.substringAfter('.') else null
+                        val heroSpec = lookSpecOf(look)
                         Text(
                             text = intPart,
                             color = TrackerColors.TextPrimary,
-                            fontSize = 52.sp,
-                            fontWeight = FontWeight.Black,
-                            fontFamily = FontFamily.Monospace,
+                            fontSize = if (look == ProfileStyle.CLASSIC) 58.sp else 52.sp,
+                            fontWeight = heroSpec.heroNumberWeight,
+                            fontFamily = heroSpec.heroNumberFont,
                             lineHeight = 52.sp
                         )
                         if (fracPart != null) {
@@ -514,8 +515,8 @@ private fun HeroAttendanceCard(
                                 text = fracPart,
                                 color = statusColor,
                                 fontSize = 24.sp,
-                                fontWeight = FontWeight.Bold,
-                                fontFamily = FontFamily.Monospace,
+                                fontWeight = if (look == ProfileStyle.CLASSIC) FontWeight.Normal else FontWeight.Bold,
+                                fontFamily = heroSpec.heroNumberFont,
                                 modifier = Modifier.padding(bottom = 6.dp)
                             )
                         }
@@ -846,11 +847,12 @@ private fun TodayBadgeChip(subject: String, status: String) {
     val wasAbsent = normalized.any { it == 'A' }
     val accent = if (wasAbsent) TrackerColors.DangerRose else TrackerColors.SafeEmerald
 
+    val chipShape = RoundedCornerShape(lookSpecOf(LocalAppLook.current).chipRadius)
     Box(
         modifier = Modifier
-            .clip(RoundedCornerShape(6.dp))
+            .clip(chipShape)
             .background(accent.copy(alpha = 0.14f))
-            .border(1.dp, accent.copy(alpha = 0.45f), RoundedCornerShape(6.dp))
+            .border(1.dp, accent.copy(alpha = 0.45f), chipShape)
             .padding(horizontal = 7.dp, vertical = 4.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -971,12 +973,13 @@ private fun formatResponseTime(ms: Long): String {
  */
 @Composable
 private fun StaleDataBanner(age: String, isRefreshing: Boolean, onRefresh: () -> Unit) {
+    val bannerShape = RoundedCornerShape(lookSpecOf(LocalAppLook.current).insetRadius)
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(bannerShape)
             .background(TrackerColors.WarningAmberSubtle)
-            .border(1.dp, TrackerColors.WarningAmber.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
+            .border(1.dp, TrackerColors.WarningAmber.copy(alpha = 0.35f), bannerShape)
             .pressClickable(enabled = !isRefreshing) { onRefresh() }
             .padding(horizontal = 14.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -1211,21 +1214,19 @@ fun ExpressiveFloatingPillNavBar(
         val spec = lookSpecOf(look)
         val dockShape = RoundedCornerShape(spec.navDockRadius)
         val pillShape = spec.navPillShape
-        val invertedPill = look == ProfileStyle.POSTER || look == ProfileStyle.WALLET || look == ProfileStyle.LANYARD
-        val dockBg = if (look == ProfileStyle.HOLO) {
-            if (TrackerColors.isLight) Color(0xFFF6F8FB) else Color(0xFF0E1116)
-        } else TrackerColors.SurfaceDark
+        val invertedPill = spec.navPillInverted
+        val dockBg = TrackerColors.SurfaceDark
         val dockBorder = when {
             isScrubbing -> BorderStroke(1.2.dp, TrackerColors.PrimaryWhite.copy(alpha = 0.35f))
-            look == ProfileStyle.POSTER -> BorderStroke(1.5.dp, TrackerColors.PrimaryWhite.copy(alpha = 0.8f))
-            look == ProfileStyle.HOLO -> BorderStroke(1.dp, if (TrackerColors.isLight) Color(0xFFCBD5E1) else Color(0xFF252B36))
+            look == ProfileStyle.POSTER -> BorderStroke(spec.cardBorderWidth, TrackerColors.HairlineBorderLight)
+            look == ProfileStyle.HOLO -> BorderStroke(1.dp, if (TrackerColors.isLight) TitaniumBorderLight else TitaniumBorderDark)
             else -> BorderStroke(1.dp, TrackerColors.HairlineBorder)
         }
         val pillBg = if (invertedPill) TrackerColors.PrimaryWhite else TrackerColors.SurfaceElevated
         val pillBorder = when {
             isScrubbing && !invertedPill -> TrackerColors.PrimaryWhite.copy(alpha = 0.55f)
             invertedPill -> Color.Transparent
-            look == ProfileStyle.HOLO -> Color(0xFF5EEAD4).copy(alpha = 0.38f)
+            look == ProfileStyle.HOLO -> TitaniumHighlight.copy(alpha = 0.32f)
             else -> TrackerColors.HairlineBorderLight
         }
 
