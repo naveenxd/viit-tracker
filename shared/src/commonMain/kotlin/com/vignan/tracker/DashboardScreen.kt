@@ -124,6 +124,7 @@ fun DashboardScreen(
         MainNavTab.entries.firstOrNull { it.name == selectedNavTabName } ?: MainNavTab.HOME
     }
     var reportRefreshTrigger by remember { mutableIntStateOf(0) }
+    var isReportLoading by remember { mutableStateOf(false) }
     var profileUnlocked by remember { mutableStateOf(false) }
     var askedNotificationPermission by remember { mutableStateOf(false) }
     LaunchedEffect(selectedNavTab) {
@@ -216,7 +217,7 @@ fun DashboardScreen(
                     )
                 } else {
                     val pullState = rememberPullToRefreshState()
-                    val pullActive = isRefreshing && tab != MainNavTab.ATTENDANCE
+                    val pullActive = if (tab == MainNavTab.ATTENDANCE) isReportLoading else isRefreshing
                     PullToRefreshBox(
                         isRefreshing = pullActive,
                         onRefresh = {
@@ -349,7 +350,8 @@ fun DashboardScreen(
                                 item {
                                     ReportScreen(
                                         onOpenSettings = { showSettings = true },
-                                        refreshTrigger = reportRefreshTrigger
+                                        refreshTrigger = reportRefreshTrigger,
+                                        onLoadingChange = { isReportLoading = it }
                                     )
                                 }
                             }

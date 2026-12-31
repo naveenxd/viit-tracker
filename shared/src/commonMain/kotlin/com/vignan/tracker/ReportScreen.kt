@@ -92,7 +92,8 @@ private val MONTH_OPTIONS: List<Pair<String, String>> = listOf(
 @Composable
 fun ReportScreen(
     onOpenSettings: () -> Unit = {},
-    refreshTrigger: Int = 0
+    refreshTrigger: Int = 0,
+    onLoadingChange: (Boolean) -> Unit = {}
 ) {
     val repository = remember { AttendanceRepository() }
     val scope = rememberCoroutineScope()
@@ -119,6 +120,7 @@ fun ReportScreen(
     var selectedSubject by remember { mutableStateOf<ReportSubject?>(null) }
 
     var isReportLoading by remember { mutableStateOf(false) }
+    LaunchedEffect(isReportLoading) { onLoadingChange(isReportLoading) }
     var report by remember { mutableStateOf<AttendanceReportResponse?>(null) }
     var reportQuery by remember { mutableStateOf<ReportQuery?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
