@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -602,35 +603,43 @@ internal fun LookFeatureCard(
         ProfileStyle.LANYARD -> Column(
             modifier = modifier.fillMaxWidth().lookCard(tier = LookSurfaceTier.HERO, look = look),
         ) {
+            // Inverted monochrome campus-ID header band with punch slot
             Column(
-                modifier = Modifier.fillMaxWidth().padding(top = 12.dp, start = 16.dp, end = 16.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(TrackerColors.PrimaryWhite)
+                    .padding(top = 10.dp, bottom = 10.dp, start = 16.dp, end = 16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Box(
                     Modifier
-                        .size(width = 56.dp, height = 8.dp)
+                        .size(width = 40.dp, height = 5.dp)
                         .clip(CircleShape)
-                        .background(TrackerColors.PureBlack)
-                        .border(1.dp, TrackerColors.HairlineBorderLight, CircleShape)
+                        .background(TrackerColors.PureBlack.copy(alpha = 0.28f))
                 )
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 8.dp),
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
                         text = tag,
-                        color = TrackerColors.TextMuted,
+                        color = TrackerColors.PureBlack,
                         fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.Black,
                         fontFamily = FontFamily.Monospace,
-                        letterSpacing = 2.sp,
+                        letterSpacing = 1.6.sp,
                         modifier = Modifier.weight(1f),
                     )
                     if (!headerTrailing.isNullOrBlank()) {
-                        Text(headerTrailing, color = TrackerColors.TextSubtle, fontSize = 10.sp, fontFamily = FontFamily.Monospace)
+                        Text(
+                            headerTrailing,
+                            color = TrackerColors.PureBlack.copy(alpha = 0.72f),
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            fontFamily = FontFamily.Monospace,
+                        )
                     }
                 }
-                Box(Modifier.fillMaxWidth().height(1.dp).background(TrackerColors.HairlineBorder))
             }
             Column(modifier = Modifier.padding(16.dp), content = content)
         }
@@ -687,6 +696,42 @@ internal fun LookFeatureCard(
                 }
             }
             Column(modifier = Modifier.padding(16.dp), content = content)
+        }
+
+        ProfileStyle.POSTER -> Column(
+            modifier = modifier.fillMaxWidth().lookCard(tier = LookSurfaceTier.HERO, look = look).padding(16.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(2.dp))
+                        .background(TrackerColors.PrimaryWhite)
+                        .padding(horizontal = 6.dp, vertical = 2.dp),
+                ) {
+                    Text(
+                        text = tag,
+                        color = TrackerColors.PureBlack,
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.Black,
+                        fontFamily = FontFamily.Monospace,
+                        letterSpacing = 0.9.sp,
+                    )
+                }
+                Spacer(modifier = Modifier.weight(1f))
+                if (!headerTrailing.isNullOrBlank()) {
+                    Text(
+                        text = headerTrailing.uppercase(),
+                        color = TrackerColors.TextSecondary,
+                        fontSize = 9.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = FontFamily.Monospace,
+                    )
+                }
+            }
+            content()
         }
 
         else -> Column(
