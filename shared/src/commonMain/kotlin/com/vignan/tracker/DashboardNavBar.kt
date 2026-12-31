@@ -412,13 +412,18 @@ fun ExpressiveFloatingPillNavBar(
                                             // size so they still fit the capsule at larger
                                             // system font scales.
                                             fontSize = when {
-                                                tab.label.length >= 10 -> 9.5.sp
-                                                tab.label.length >= 9 -> 10.5.sp
-                                                else -> 11.sp
+                                                tab.label.length >= 10 -> 7.8.sp
+                                                tab.label.length >= 9 -> 8.2.sp
+                                                tab.label.length >= 8 -> 9.2.sp
+                                                else -> 10.sp
                                             },
                                             fontWeight = if (invertedPill) FontWeight.Black else FontWeight.SemiBold,
                                             fontFamily = if (look == ProfileStyle.WALLET || look == ProfileStyle.FLIP) FontFamily.Monospace else FontFamily.SansSerif,
-                                            letterSpacing = if (invertedPill) 0.7.sp else 0.5.sp,
+                                            letterSpacing = when {
+                                                tab.label.length >= 9 -> 0.15.sp
+                                                invertedPill -> 0.5.sp
+                                                else -> 0.4.sp
+                                            },
                                             maxLines = 1,
                                             softWrap = false
                                         )
