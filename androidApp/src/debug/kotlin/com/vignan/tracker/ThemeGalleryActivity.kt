@@ -5,14 +5,23 @@ import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.fragment.app.FragmentActivity
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -90,14 +99,77 @@ class ThemeGalleryActivity : FragmentActivity() {
                                 profileData = profileHeroData(sampleLive),
                                 modifier = Modifier.fillMaxSize()
                             )
-                            "profile" -> ProfileScreen(
-                                liveResponse = sampleLive,
-                                isRefreshing = false,
-                                onRefresh = {},
-                                onOpenSettings = {},
-                                onPickStyle = {},
-                                modifier = Modifier.fillMaxSize()
-                            )
+                            "report" -> {
+                                LazyColumn(
+                                    modifier = Modifier.fillMaxSize().background(TrackerColors.PureBlack).statusBarsPadding(),
+                                    contentPadding = PaddingValues(
+                                        start = 16.dp, end = 16.dp, top = 14.dp,
+                                        bottom = 86.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+                                    ),
+                                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    item {
+                                        ReportScreen(
+                                            onOpenSettings = {},
+                                            previewReport = buildSampleReport()
+                                        )
+                                    }
+                                }
+                                ExpressiveFloatingPillNavBar(
+                                    selectedTab = MainNavTab.ATTENDANCE,
+                                    onTabSelected = {},
+                                    modifier = Modifier.align(Alignment.BottomCenter)
+                                )
+                            }
+                            "register" -> {
+                                RegisterScreen(
+                                    onOpenSettings = {},
+                                    previewRegister = buildSampleRegister(),
+                                    modifier = Modifier.fillMaxSize().statusBarsPadding()
+                                )
+                                ExpressiveFloatingPillNavBar(
+                                    selectedTab = MainNavTab.REGISTER,
+                                    onTabSelected = {},
+                                    modifier = Modifier.align(Alignment.BottomCenter)
+                                )
+                            }
+                            "timetable" -> {
+                                LazyColumn(
+                                    modifier = Modifier.fillMaxSize().background(TrackerColors.PureBlack).statusBarsPadding(),
+                                    contentPadding = PaddingValues(
+                                        start = 16.dp, end = 16.dp, top = 14.dp,
+                                        bottom = 86.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+                                    ),
+                                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    item {
+                                        TimetableScreen(
+                                            liveResponse = sampleLive,
+                                            onOpenSettings = {}
+                                        )
+                                    }
+                                }
+                                ExpressiveFloatingPillNavBar(
+                                    selectedTab = MainNavTab.TIMETABLE,
+                                    onTabSelected = {},
+                                    modifier = Modifier.align(Alignment.BottomCenter)
+                                )
+                            }
+                            "profile" -> {
+                                ProfileScreen(
+                                    liveResponse = sampleLive,
+                                    isRefreshing = false,
+                                    onRefresh = {},
+                                    onOpenSettings = {},
+                                    onPickStyle = {},
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                                ExpressiveFloatingPillNavBar(
+                                    selectedTab = MainNavTab.PROFILE,
+                                    onTabSelected = {},
+                                    modifier = Modifier.align(Alignment.BottomCenter)
+                                )
+                            }
                             else -> DashboardScreen(
                                 data = sampleAttendance,
                                 liveResponse = sampleLive,
@@ -217,3 +289,54 @@ private fun buildSampleLiveResponse(): LiveAttendanceResponse {
         scrapedAt = isoNow
     )
 }
+
+private fun buildSampleReport(): AttendanceReportResponse = AttendanceReportResponse(
+    student = ReportStudent("23L31A05B2", "NAVEEN KUMAR", "B.Tech", "CSE", "VI SEM"),
+    subjects = listOf(
+        ReportSubject("DSA - Data Structures", 76, 68, 89.47),
+        ReportSubject("DBMS - Database Systems", 66, 56, 84.85),
+        ReportSubject("OS - Operating Systems", 68, 48, 70.59),
+        ReportSubject("CN - Computer Networks", 60, 58, 96.67),
+        ReportSubject("DM - Discrete Math", 72, 54, 75.00),
+        ReportSubject("ML LAB - Machine Learning", 58, 46, 79.31),
+    ),
+    aggregate = ReportAggregate(held = 400, attended = 330, percentage = 82.5),
+    scrapedAt = "2026-12-31T16:30:00Z"
+)
+
+private fun buildSampleRegister(): AttendanceRegisterResponse = AttendanceRegisterResponse(
+    datesTracked = listOf("31/12", "30/12", "29/12", "24/11", "21/10"),
+    subjects = listOf(
+        RegisterSubjectLog(
+            subject = "DSA - Data Structures", held = 76, attended = 68, absent = 8, periods = 76,
+            attendedHeld = "68/76", percentage = 89.47,
+            log = listOf(
+                RegisterDayLog("31/12", "PP", 2, 2, 0),
+                RegisterDayLog("30/12", "P", 1, 1, 0),
+                RegisterDayLog("29/12", "PA", 2, 1, 1),
+                RegisterDayLog("24/11", "P", 1, 1, 0),
+            )
+        ),
+        RegisterSubjectLog(
+            subject = "OS - Operating Systems", held = 68, attended = 48, absent = 20, periods = 68,
+            attendedHeld = "48/68", percentage = 70.59,
+            log = listOf(
+                RegisterDayLog("31/12", "A", 1, 0, 1),
+                RegisterDayLog("30/12", "P", 1, 1, 0),
+                RegisterDayLog("29/12", "AA", 2, 0, 2),
+                RegisterDayLog("24/11", "P", 1, 1, 0),
+            )
+        ),
+        RegisterSubjectLog(
+            subject = "DBMS - Database Systems", held = 66, attended = 56, absent = 10, periods = 66,
+            attendedHeld = "56/66", percentage = 84.85,
+            log = listOf(
+                RegisterDayLog("31/12", "P", 1, 1, 0),
+                RegisterDayLog("30/12", "PP", 2, 2, 0),
+                RegisterDayLog("29/12", "P", 1, 1, 0),
+                RegisterDayLog("21/10", "P", 1, 1, 0),
+            )
+        ),
+    ),
+    latestDate = "31/12"
+)
