@@ -13,6 +13,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -33,11 +34,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.text.font.FontFamily
@@ -64,6 +66,7 @@ internal fun StyledHeroAttendanceCard(
     hasData: Boolean,
     dataVersion: Int,
     greeting: String = "",
+    tiltEnabled: Boolean = true,
     onSettingsClick: () -> Unit = {},
 ) {
     val look = LocalAppLook.current
@@ -158,6 +161,7 @@ internal fun StyledHeroAttendanceCard(
             progress = progress,
             statusColor = statusColor,
             hasData = hasData,
+            tiltEnabled = tiltEnabled,
         )
 
         ProfileStyle.POSTER -> PosterHeroCard(
@@ -937,7 +941,7 @@ internal fun CompactBarcodeStrip(code: String, modifier: Modifier = Modifier) {
     }
 }
 
-/** HOLO: Device-tilt brushed-titanium foil card with moving silver specular glare & rarity tag. */
+/** HOLO: Device-tilt brushed-titanium foil card with cached specular glare & clear status label. */
 @Composable
 private fun HoloHeroAttendanceCard(
     fonts: LookFonts,
@@ -950,114 +954,141 @@ private fun HoloHeroAttendanceCard(
     progress: Float,
     statusColor: Color,
     hasData: Boolean,
+    tiltEnabled: Boolean = true,
 ) {
-    val tilt = rememberDeviceTilt(enabled = true)
+    val tilt = rememberDeviceTilt(enabled = tiltEnabled)
     val isLight = TrackerColors.isLight
     val shape = RoundedCornerShape(20.dp)
-    val borderBrush = Brush.linearGradient(
-        listOf(
-            if (isLight) Color(0xFF94A3B8) else TitaniumHighlight.copy(alpha = 0.58f),
-            Color.Transparent,
-            if (isLight) Color(0xFF64748B).copy(alpha = 0.45f) else TitaniumSilver.copy(alpha = 0.42f),
-        ),
-    )
-    val rarity = if (hasData) lookStatusLabel(attendanceStatus(overallPercentage).label, ProfileStyle.HOLO) else "SYNC"
+    val borderBrush = remember(isLight) {
+        Brush.linearGradient(
+            listOf(
+                if (isLight) Color(0xFF94A3B8) else TitaniumHighlight.copy(alpha = 0.58f),
+                Color.Transparent,
+                if (isLight) Color(0xFF64748B).copy(alpha = 0.45f) else TitaniumSilver.copy(alpha = 0.42f),
+            ),
+        )
+    }
+    val statusText = if (hasData) lookStatusLabel(attendanceStatus(overallPercentage).label, ProfileStyle.HOLO) else "SYNCING"
 
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .graphicsLayer {
-                val t = tilt.value
-                rotationY = t.x * 6f
-                rotationX = -t.y * 5f
-                cameraDistance = 14f * density
-            }
-            .clip(shape)
-            .background(TrackerColors.SurfaceCard)
-            .drawWithContent {
-                drawContent()
-                val t = tilt.value
-                val gx = size.width * (0.35f + t.x * 0.45f)
-                val gy = size.height * (0.28f - t.y * 0.4f)
-                drawRect(
-                    brush = Brush.radialGradient(
+    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+        val compact = maxWidth < 330.dp
+        val heroSp = if (compact) 46.sp else 56.sp
+        val fracSp = if (compact) 19.sp else 23.sp
+
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .graphicsLayer {
+                    val t = tilt.value
+                    rotationY = t.x * 5.5f
+                    rotationX = -t.y * 4.5f
+                    cameraDistance = 14f * density
+                }
+                .clip(shape)
+                .background(TrackerColors.SurfaceCard)
+                .drawWithCache {
+                    val radius = size.width * 0.65f
+                    val glare = Brush.radialGradient(
                         colors = listOf(
-                            Color.White.copy(alpha = if (isLight) 0.25f else 0.15f),
+                            Color.White.copy(alpha = if (isLight) 0.22f else 0.14f),
                             Color.Transparent,
                         ),
-                        center = Offset(gx, gy),
-                        radius = size.width * 0.65f,
-                    ),
-                )
-            }
-            .border(1.2.dp, borderBrush, shape)
-            .padding(16.dp),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
+                        center = Offset.Zero,
+                        radius = radius,
+                    )
+                    onDrawWithContent {
+                        drawContent()
+                        val t = tilt.value
+                        val gx = size.width * (0.35f + t.x * 0.45f)
+                        val gy = size.height * (0.28f - t.y * 0.4f)
+                        translate(left = gx, top = gy) {
+                            drawCircle(brush = glare, radius = radius, center = Offset.Zero)
+                        }
+                    }
+                }
+                .border(1.2.dp, borderBrush, shape)
+                .padding(16.dp),
         ) {
-            Text(
-                text = "TITANIUM · $rarity",
-                color = TrackerColors.TextSecondary,
-                fontSize = 9.sp,
-                fontWeight = FontWeight.Bold,
-                fontFamily = FontFamily.Monospace,
-                letterSpacing = 1.4.sp,
-            )
-            Text(
-                text = if (hasData) "SKIP $skippable" else "—",
-                color = TitaniumHighlight.copy(alpha = if (isLight) 0.85f else 0.9f)
-                    .let { if (isLight) TrackerColors.TextSecondary else it },
-                fontSize = 9.sp,
-                fontWeight = FontWeight.Bold,
-                fontFamily = FontFamily.Monospace,
-            )
-        }
-        Spacer(modifier = Modifier.height(12.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.Bottom,
-        ) {
-            Row(verticalAlignment = Alignment.Bottom) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Text(
-                    text = intPart,
-                    color = TrackerColors.TextPrimary,
-                    fontSize = 56.sp,
-                    fontWeight = fonts.numberWeight,
-                    fontFamily = fonts.number,
-                    lineHeight = 52.sp,
-                    letterSpacing = (-1.5).sp,
-                )
-                Text(
-                    text = if (hasData) "${fracPart.orEmpty()}%" else "",
-                    color = statusColor,
-                    fontSize = 23.sp,
-                    fontWeight = FontWeight.Bold,
-                    fontFamily = fonts.number,
-                    modifier = Modifier.padding(bottom = 6.dp),
-                )
-            }
-            Column(horizontalAlignment = Alignment.End, modifier = Modifier.padding(bottom = 6.dp)) {
-                Text(
-                    text = if (hasData) "$totalAttended / $totalConducted" else "— / —",
+                    text = "TITANIUM · $statusText",
                     color = TrackerColors.TextSecondary,
-                    fontSize = 13.sp,
+                    fontSize = 9.sp,
                     fontWeight = FontWeight.Bold,
                     fontFamily = FontFamily.Monospace,
+                    letterSpacing = 1.4.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
                 )
+                Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = "classes attended",
-                    color = TrackerColors.TextSubtle,
-                    fontSize = 9.5.sp,
-                    fontFamily = FontFamily.SansSerif,
+                    text = if (hasData) "SKIP $skippable" else "—",
+                    color = TitaniumHighlight.copy(alpha = if (isLight) 0.85f else 0.9f)
+                        .let { if (isLight) TrackerColors.TextSecondary else it },
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.Bold,
+                    fontFamily = FontFamily.Monospace,
+                    maxLines = 1,
+                    softWrap = false,
                 )
             }
+            Spacer(modifier = Modifier.height(12.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Bottom,
+            ) {
+                Row(verticalAlignment = Alignment.Bottom) {
+                    Text(
+                        text = intPart,
+                        color = TrackerColors.TextPrimary,
+                        fontSize = heroSp,
+                        fontWeight = fonts.numberWeight,
+                        fontFamily = fonts.number,
+                        lineHeight = heroSp * 0.94f,
+                        letterSpacing = (-1.5).sp,
+                        maxLines = 1,
+                        softWrap = false,
+                    )
+                    Text(
+                        text = if (hasData) "${fracPart.orEmpty()}%" else "",
+                        color = statusColor,
+                        fontSize = fracSp,
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = fonts.number,
+                        maxLines = 1,
+                        softWrap = false,
+                        modifier = Modifier.padding(bottom = 6.dp),
+                    )
+                }
+                Column(horizontalAlignment = Alignment.End, modifier = Modifier.padding(bottom = 6.dp)) {
+                    Text(
+                        text = if (hasData) "$totalAttended / $totalConducted" else "— / —",
+                        color = TrackerColors.TextSecondary,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = FontFamily.Monospace,
+                        maxLines = 1,
+                        softWrap = false,
+                    )
+                    Text(
+                        text = "classes attended",
+                        color = TrackerColors.TextSubtle,
+                        fontSize = 9.5.sp,
+                        fontFamily = FontFamily.SansSerif,
+                        maxLines = 1,
+                        softWrap = false,
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.height(12.dp))
+            LookProgressBar(progress = progress, color = statusColor, height = 5.dp, look = ProfileStyle.HOLO)
         }
-        Spacer(modifier = Modifier.height(12.dp))
-        LookProgressBar(progress = progress, color = statusColor, height = 5.dp, look = ProfileStyle.HOLO)
     }
 }
 
@@ -1112,23 +1143,31 @@ private fun PosterHeroCard(
             )
         }
         Spacer(modifier = Modifier.height(8.dp))
-        Row(verticalAlignment = Alignment.Bottom) {
-            Text(
-                text = intPart,
-                color = TrackerColors.TextPrimary,
-                fontSize = 84.sp,
-                fontWeight = fonts.numberWeight,
-                fontFamily = fonts.number,
-                lineHeight = 76.sp,
-            )
-            Text(
-                text = if (hasData) "${fracPart.orEmpty()}%" else "",
-                color = TrackerColors.TextPrimary,
-                fontSize = 36.sp,
-                fontWeight = fonts.numberWeight,
-                fontFamily = fonts.number,
-                modifier = Modifier.padding(bottom = 10.dp),
-            )
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+            val heroSize = if (maxWidth < 320.dp) 68.sp else 84.sp
+            val fracSize = if (maxWidth < 320.dp) 28.sp else 36.sp
+            Row(verticalAlignment = Alignment.Bottom) {
+                Text(
+                    text = intPart,
+                    color = TrackerColors.TextPrimary,
+                    fontSize = heroSize,
+                    fontWeight = fonts.numberWeight,
+                    fontFamily = fonts.number,
+                    lineHeight = heroSize * 0.9f,
+                    maxLines = 1,
+                    softWrap = false,
+                )
+                Text(
+                    text = if (hasData) "${fracPart.orEmpty()}%" else "",
+                    color = TrackerColors.TextPrimary,
+                    fontSize = fracSize,
+                    fontWeight = fonts.numberWeight,
+                    fontFamily = fonts.number,
+                    maxLines = 1,
+                    softWrap = false,
+                    modifier = Modifier.padding(bottom = 10.dp),
+                )
+            }
         }
         Spacer(modifier = Modifier.height(8.dp))
         Box(

@@ -42,12 +42,14 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
@@ -59,6 +61,7 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -217,7 +220,15 @@ fun DashboardScreen(
                     )
                 } else {
                     val look = LocalAppLook.current
-    val pullState = rememberPullToRefreshState()
+                    val pullState = rememberPullToRefreshState()
+                    val tabListState = rememberLazyListState()
+                    val heroTiltEnabled by remember(tab, tabListState) {
+                        derivedStateOf {
+                            tab == MainNavTab.HOME &&
+                                !tabListState.isScrollInProgress &&
+                                tabListState.firstVisibleItemIndex <= 1
+                        }
+                    }
                     val pullActive = if (tab == MainNavTab.ATTENDANCE) isReportLoading else isRefreshing
                     PullToRefreshBox(
                         isRefreshing = pullActive,
@@ -241,6 +252,7 @@ fun DashboardScreen(
                         modifier = Modifier.fillMaxSize()
                     ) {
                     LazyColumn(
+                        state = tabListState,
                         modifier = Modifier.fillMaxSize().appBackdrop().statusBarsPadding(),
                         contentPadding = PaddingValues(
                             start = 16.dp, end = 16.dp, top = 14.dp,
@@ -257,7 +269,7 @@ fun DashboardScreen(
                                 ).joinToString("  ·  ")
 
                                 if (look != ProfileStyle.COVER && look != ProfileStyle.LANYARD) {
-                                    item {
+                                    item(key = "home-header", contentType = "header") {
                                         ScreenHeader(
                                             eyebrow = timeGreeting(),
                                             title = displayName(data?.studentName.orEmpty()),
@@ -277,7 +289,7 @@ fun DashboardScreen(
                                     }
                                 }
 
-                                item {
+                                item(key = "home-hero", contentType = "hero") {
                                     val homeSkips = if (hasData) {
                                         skippablePeriods(totalAttended, totalConducted, AppSettings.targetPct)
                                     } else 0
@@ -292,12 +304,13 @@ fun DashboardScreen(
                                         hasData = hasData,
                                         dataVersion = dataVersion,
                                         greeting = timeGreeting(),
+                                        tiltEnabled = heroTiltEnabled,
                                         onSettingsClick = { showSettings = true }
                                     )
                                 }
 
                                 if (hasData && isDisplayedDataStale(liveResponse?.scrapedAt)) {
-                                    item {
+                                    item(key = "home-stale", contentType = "banner") {
                                         StaleDataBanner(
                                             age = relativeFetchAge(liveResponse?.scrapedAt),
                                             isRefreshing = isRefreshing,
@@ -306,7 +319,7 @@ fun DashboardScreen(
                                     }
                                 }
 
-                                item {
+                                item(key = "home-stats", contentType = "stats") {
                                     // Badge panel defines the height (measured unbounded, so
                                     // no chip row can ever clip); skips tile matches it.
                                     StatRow(
@@ -327,28 +340,28 @@ fun DashboardScreen(
                                     )
                                 }
 
-                                item {
-                                    FetchAttendanceButton(
+                                item(key = "home-sync", contentType = "sync") {
+                                    SyncStatusRow(
                                         isLoading = isRefreshing,
                                         lastFetchDurationMs = lastFetchDurationMs,
                                         scrapedAt = liveResponse?.scrapedAt,
                                         hasData = hasData,
-                                        onClick = onFetchClick
+                                        onFetchClick = onFetchClick
                                     )
                                 }
 
-                                item {
+                                item(key = "home-bunk", contentType = "bunk") {
                                     TodayPeriodBunkCard(
                                         liveResponse = liveResponse,
                                         hasData = hasData
                                     )
                                 }
 
-                                item {
+                                item(key = "home-marks", contentType = "marks") {
                                     ProjectionMarkButtons(onOpen = { markSheet = it })
                                 }
 
-                                item {
+                                item(key = "home-projection", contentType = "projection") {
                                     ProjectionCard(
                                         liveResponse = liveResponse,
                                         hasData = hasData
@@ -357,7 +370,7 @@ fun DashboardScreen(
                             }
 
                             MainNavTab.ATTENDANCE -> {
-                                item {
+                                item(key = "attendance-report", contentType = "report") {
                                     ReportScreen(
                                         onOpenSettings = { showSettings = true },
                                         refreshTrigger = reportRefreshTrigger,
@@ -371,7 +384,7 @@ fun DashboardScreen(
                             }
 
                             MainNavTab.TIMETABLE -> {
-                                item {
+                                item(key = "timetable-main", contentType = "timetable") {
                                     TimetableScreen(
                                         liveResponse = liveResponse,
                                         onOpenSettings = { showSettings = true }
@@ -612,13 +625,15 @@ private fun SkipsPanel(liveResponse: LiveAttendanceResponse?, hasData: Boolean, 
                         else -> TrackerColors.TextPrimary
                     },
                     fontSize = when (look) {
-                        ProfileStyle.POSTER -> 40.sp
+                        ProfileStyle.POSTER -> 38.sp
                         ProfileStyle.CLASSIC -> 30.sp
                         else -> 32.sp
                     },
                     fontWeight = if (look == ProfileStyle.CLASSIC) FontWeight.Black else fonts.numberWeight,
                     fontFamily = if (look == ProfileStyle.CLASSIC) FontFamily.Monospace else fonts.number,
-                    letterSpacing = (-0.5).sp
+                    letterSpacing = (-0.5).sp,
+                    maxLines = 1,
+                    softWrap = false
                 )
                 Spacer(modifier = Modifier.width(5.dp))
                 Text(
@@ -626,6 +641,9 @@ private fun SkipsPanel(liveResponse: LiveAttendanceResponse?, hasData: Boolean, 
                     color = TrackerColors.TextSecondary,
                     fontSize = 10.5.sp,
                     fontFamily = fonts.body,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(bottom = 5.dp)
                 )
             }
@@ -816,98 +834,113 @@ private fun shortSubjectName(raw: String): String =
 
 // ---------------------------------------------------------------- fetch
 
+/**
+ * Calm sync metadata row replacing the redundant full-width Refresh button
+ * (pull-to-refresh already handles refreshing across all tabs). Only offers a
+ * tap-to-fetch action before the first snapshot exists.
+ */
 @Composable
-private fun FetchAttendanceButton(
+private fun SyncStatusRow(
     isLoading: Boolean,
     lastFetchDurationMs: Long?,
     scrapedAt: String?,
     hasData: Boolean,
-    onClick: () -> Unit
+    onFetchClick: () -> Unit
 ) {
     val look = LocalAppLook.current
     val isPoster = look == ProfileStyle.POSTER
-    val fonts = rememberLookFonts(look)
+    val rowModifier = Modifier
+        .fillMaxWidth()
+        .heightIn(min = 38.dp)
+        .lookCard(tier = LookSurfaceTier.INSET, look = look)
+        .then(
+            if (!hasData && !isLoading) {
+                Modifier.pressClickable { onFetchClick() }
+            } else {
+                Modifier
+            }
+        )
+        .padding(horizontal = 14.dp, vertical = 9.dp)
+
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(46.dp)
-            .lookCard(tier = LookSurfaceTier.INSET, look = look)
-            .pressClickable(enabled = !isLoading) { onClick() }
-            .padding(horizontal = 14.dp),
+        modifier = rowModifier,
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (isLoading) {
             CircularProgressIndicator(
-                modifier = Modifier.size(12.dp),
+                modifier = Modifier.size(11.dp),
                 color = TrackerColors.TextMuted,
                 strokeWidth = 1.5.dp
             )
-            Spacer(modifier = Modifier.width(10.dp))
-            Text(
-                text = if (isPoster) "FETCHING…" else "Fetching…",
-                color = TrackerColors.TextMuted,
-                fontSize = 12.sp,
-                fontFamily = if (isPoster || look == ProfileStyle.WALLET) FontFamily.Monospace else fonts.body,
-                maxLines = 1
-            )
-        } else {
-            Text(
-                text = "↻",
-                color = if (isPoster) TrackerColors.TextPrimary else TrackerColors.TextSubtle,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Bold
-            )
             Spacer(modifier = Modifier.width(8.dp))
             Text(
-                text = if (isPoster) "REFRESH" else "Refresh",
-                color = TrackerColors.TextPrimary,
-                fontSize = if (isPoster) 11.sp else 12.5.sp,
-                fontWeight = if (isPoster) FontWeight.Black else FontWeight.Medium,
-                fontFamily = if (isPoster || look == ProfileStyle.WALLET) FontFamily.Monospace else fonts.body,
-                letterSpacing = if (isPoster) 0.8.sp else 0.sp,
-                maxLines = 1
+                text = if (isPoster) "SYNCING…" else "Syncing…",
+                color = TrackerColors.TextMuted,
+                fontSize = 10.5.sp,
+                fontFamily = FontFamily.Monospace,
+                maxLines = 1,
+                softWrap = false
             )
-        }
-
-        Spacer(modifier = Modifier.width(12.dp))
-        Spacer(modifier = Modifier.weight(1f))
-
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
+        } else if (!hasData) {
+            Text(
+                text = if (isPoster) "TAP OR PULL TO FETCH" else "Tap or pull down to fetch attendance",
+                color = TrackerColors.TextPrimary,
+                fontSize = 10.5.sp,
+                fontWeight = if (isPoster) FontWeight.Black else FontWeight.Medium,
+                fontFamily = FontFamily.Monospace,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+        } else {
             val durationText = lastFetchDurationMs?.let { formatResponseTime(it) }
             if (durationText != null) {
                 Text(
                     text = "$durationText ⚡",
                     color = TrackerColors.SafeEmerald,
-                    fontSize = 10.5.sp,
+                    fontSize = 10.sp,
                     fontWeight = FontWeight.Bold,
                     fontFamily = FontFamily.Monospace,
                     maxLines = 1,
                     softWrap = false
                 )
-            }
-            if (hasData) {
                 Text(
-                    text = formatFetchedAt(scrapedAt),
+                    text = "  ·  ",
                     color = TrackerColors.TextSubtle,
-                    fontSize = 10.5.sp,
-                    fontFamily = FontFamily.Monospace,
-                    maxLines = 1,
-                    softWrap = false,
-                    overflow = TextOverflow.Ellipsis
+                    fontSize = 10.sp,
+                    fontFamily = FontFamily.Monospace
                 )
             }
+            Text(
+                text = formatFetchedAt(scrapedAt),
+                color = TrackerColors.TextSubtle,
+                fontSize = 10.sp,
+                fontFamily = FontFamily.Monospace,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = "↓ PULL",
+                color = TrackerColors.TextMuted,
+                fontSize = 8.5.sp,
+                fontWeight = FontWeight.Bold,
+                fontFamily = FontFamily.Monospace,
+                letterSpacing = 0.5.sp,
+                maxLines = 1,
+                softWrap = false
+            )
         }
     }
 }
 
-/** "2.148 sec" from raw milliseconds. */
+/** "2.15s" from raw milliseconds, compact so timestamps never truncate. */
 private fun formatResponseTime(ms: Long): String {
     val seconds = ms / 1000
-    val millis = (ms % 1000).toInt()
-    return "$seconds.${millis.toString().padStart(3, '0')} sec"
+    val hundredths = ((ms % 1000) / 10).toInt()
+    return "$seconds.${hundredths.toString().padStart(2, '0')}s"
 }
 
 /**
