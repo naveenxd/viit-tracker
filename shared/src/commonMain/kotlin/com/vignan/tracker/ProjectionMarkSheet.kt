@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -119,7 +120,7 @@ private fun MarkButton(
 
     Box(
         modifier = modifier
-            .height(46.dp)
+            .heightIn(min = 46.dp)
             .lookCard(tier = LookSurfaceTier.INSET, cornerOverride = spec.insetRadius, look = look)
             .then(
                 if (marked) {
@@ -132,13 +133,14 @@ private fun MarkButton(
                     Modifier
                 }
             )
-            .pressClickable { onClick() },
+            .pressClickable { onClick() }
+            .padding(horizontal = 8.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             CalendarGlyph(tint = tint)
 
-            Spacer(modifier = Modifier.width(8.dp))
+            Spacer(modifier = Modifier.width(6.dp))
 
             Text(
                 text = when {
@@ -151,8 +153,10 @@ private fun MarkButton(
                 fontSize = if (isPoster) 10.5.sp else 12.sp,
                 fontWeight = if (isPoster) FontWeight.Black else if (marked) FontWeight.Bold else FontWeight.Medium,
                 fontFamily = if (isPoster || look == ProfileStyle.WALLET) FontFamily.Monospace else fonts.body,
-                letterSpacing = if (isPoster) 0.6.sp else 0.sp,
-                maxLines = 1
+                letterSpacing = if (isPoster) 0.5.sp else 0.sp,
+                maxLines = 1,
+                softWrap = false,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
             )
         }
     }
@@ -493,7 +497,7 @@ private fun DayCell(
 ) {
     Box(
         modifier = modifier
-            .height(CELL_HEIGHT)
+            .heightIn(min = CELL_HEIGHT)
             .padding(2.dp)
             .clip(RoundedCornerShape(7.dp))
             .background(if (selected) accent.copy(alpha = 0.16f) else Color.Transparent)
@@ -506,7 +510,8 @@ private fun DayCell(
                 },
                 RoundedCornerShape(7.dp)
             )
-            .clickable(enabled = enabled) { onClick() },
+            .clickable(enabled = enabled) { onClick() }
+            .padding(vertical = 4.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(
@@ -532,10 +537,11 @@ private fun ApplyButton(selectedCount: Int, onClick: () -> Unit) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(46.dp)
+            .heightIn(min = 46.dp)
             .clip(RoundedCornerShape(8.dp))
             .background(if (empty) TrackerColors.SurfaceElevated else TrackerColors.PrimaryWhite)
-            .pressClickable { onClick() },
+            .pressClickable { onClick() }
+            .padding(horizontal = 12.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(
