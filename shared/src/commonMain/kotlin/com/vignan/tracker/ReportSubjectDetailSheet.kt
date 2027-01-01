@@ -76,9 +76,9 @@ internal fun ReportSubjectDetailSheet(
     var register by remember { mutableStateOf(RegisterCache.cached) }
     LaunchedEffect(subject.subject) {
         if (register == null) {
-            repository.getCachedRegister()?.let {
-                register = it
-                RegisterCache.cached = it
+            repository.getCachedRegisterEntry()?.let { entry ->
+                register = entry.response
+                RegisterCache.update(entry.response, entry.fetchedAtMs)
             }
         }
     }

@@ -107,6 +107,9 @@ class AttendanceRepository(
     suspend fun getCachedRegister(): AttendanceRegisterResponse? =
         ResponseCache.loadRegister(store)
 
+    suspend fun getCachedRegisterEntry(): CachedRegisterEntry? =
+        ResponseCache.loadRegisterEntry(store)
+
     suspend fun getCachedProfile(): ProfileInfo? =
         ResponseCache.loadProfile(store)
 

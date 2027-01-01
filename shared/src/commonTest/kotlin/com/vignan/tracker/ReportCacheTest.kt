@@ -22,6 +22,19 @@ class ReportCacheTest {
     }
 
     @Test
+    fun registerCacheTtlBoundaryBehavesCorrectly() {
+        val ttl = ResponseCache.REGISTER_FRESH_TTL_MS
+        val now = 2_000_000L
+
+        assertTrue(isRegisterCacheFresh(fetchedAtMs = now, nowMs = now, ttlMs = ttl))
+        assertTrue(isRegisterCacheFresh(fetchedAtMs = now - ttl, nowMs = now, ttlMs = ttl))
+        assertFalse(isRegisterCacheFresh(fetchedAtMs = now - ttl - 1L, nowMs = now, ttlMs = ttl))
+        assertFalse(isRegisterCacheFresh(fetchedAtMs = null, nowMs = now, ttlMs = ttl))
+        assertFalse(isRegisterCacheFresh(fetchedAtMs = 0L, nowMs = now, ttlMs = ttl))
+        assertFalse(isRegisterCacheFresh(fetchedAtMs = now + 5_000L, nowMs = now, ttlMs = ttl))
+    }
+
+    @Test
     fun stampAndBodyRoundTripsTimestamp() {
         val at = 1_767_225_600_000L
         val raw = ResponseCache.withStamp("{\"ok\":true}", atMs = at)

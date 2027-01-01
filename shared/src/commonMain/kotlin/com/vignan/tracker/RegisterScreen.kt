@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -30,6 +31,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -75,9 +77,16 @@ private enum class RegisterView(val label: String) {
  */
 internal object RegisterCache {
     var cached: AttendanceRegisterResponse? = null
+    var fetchedAtMs: Long = 0L
+
+    fun update(response: AttendanceRegisterResponse, fetchedAtMs: Long) {
+        cached = response
+        this.fetchedAtMs = fetchedAtMs
+    }
 
     fun clear() {
         cached = null
+        fetchedAtMs = 0L
     }
 }
 
@@ -115,24 +124,37 @@ fun RegisterScreen(
     var selectedSubject by rememberSaveable { mutableStateOf("") }
     var selectedMonth by rememberSaveable { mutableStateOf("") }
 
-    fun load() {
-        isLoading = true
+    fun load(forceRefresh: Boolean = false) {
         error = null
         scope.launch {
-            // The in-memory snapshot makes tab revisits instant. On a cold
-            // start, hydrate from the durable cache before the network call so
-            // the matrix is readable while the scrape runs.
-            if (register == null) {
-                repository.getCachedRegister()?.let {
-                    register = it
-                    RegisterCache.cached = it
+            // 1. In-memory TTL check: revisiting the Register tab inside the
+            //    10-minute window paints instantly with zero network request.
+            if (!forceRefresh && RegisterCache.cached != null &&
+                isRegisterCacheFresh(RegisterCache.fetchedAtMs)
+            ) {
+                register = RegisterCache.cached
+                isLoading = false
+                return@launch
+            }
+
+            // 2. Durable disk cache check on cold start.
+            if (register == null || RegisterCache.fetchedAtMs <= 0L) {
+                repository.getCachedRegisterEntry()?.let { entry ->
+                    register = entry.response
+                    RegisterCache.update(entry.response, entry.fetchedAtMs)
+                    if (!forceRefresh && isRegisterCacheFresh(entry.fetchedAtMs)) {
+                        isLoading = false
+                        return@launch
+                    }
                 }
             }
 
+            isLoading = true
             repository.fetchRegister().fold(
                 onSuccess = {
+                    val now = System.currentTimeMillis()
                     register = it
-                    RegisterCache.cached = it
+                    RegisterCache.update(it, now)
                 },
                 onFailure = {
                     // Keep any cached data on screen; only an empty screen shows the error.
@@ -145,7 +167,7 @@ fun RegisterScreen(
         }
     }
 
-    LaunchedEffect(Unit) { if (previewRegister == null) load() }
+    LaunchedEffect(Unit) { if (previewRegister == null) load(forceRefresh = false) }
 
     Column(modifier = modifier.fillMaxSize().appBackdrop()) {
         Column(
@@ -167,10 +189,21 @@ fun RegisterScreen(
                     ?: "No entries yet",
                 onSettingsClick = onOpenSettings,
                 trailing = {
+                    if (isLoading && register != null) {
+                        Box(
+                            modifier = Modifier.size(34.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(14.dp),
+                                color = TrackerColors.TextMuted,
+                                strokeWidth = 1.5.dp
+                            )
+                        }
+                    }
                     if (register != null) {
                         HeaderIconButton(onClick = { showShare = true }, contentDescription = "Share") { ShareGlyph() }
                     }
-                    RegisterReloadChip(isLoading = isLoading, onReload = { load() })
                 }
             )
             RegisterViewSelector(selected = view, onSelect = { viewName = it.name })
@@ -199,7 +232,7 @@ fun RegisterScreen(
         val pullState = rememberPullToRefreshState()
         PullToRefreshBox(
             isRefreshing = isLoading && register != null,
-            onRefresh = { if (!isLoading) load() },
+            onRefresh = { if (!isLoading) load(forceRefresh = true) },
             state = pullState,
             indicator = {
                 PullToRefreshDefaults.Indicator(
@@ -238,7 +271,7 @@ fun RegisterScreen(
             ) { state ->
                 when (state) {
                     RegisterState.LOADING -> RegisterSkeleton()
-                    RegisterState.ERROR -> RegisterErrorCard(error ?: "", onRetry = { load() })
+                    RegisterState.ERROR -> RegisterErrorCard(error ?: "", onRetry = { load(forceRefresh = true) })
                     RegisterState.EMPTY -> RegisterEmptyCard()
                     RegisterState.PARSED -> RegisterParsedView(
                         register = register!!,
@@ -269,30 +302,6 @@ private enum class RegisterState(val isView: Boolean) {
     LOADING(false), ERROR(false), EMPTY(false), PARSED(true), RAW(true)
 }
 
-// ---------------------------------------------------------------- header
-
-/** "↻ RELOAD" chip that rides in the shared header's trailing slot. */
-@Composable
-private fun RegisterReloadChip(isLoading: Boolean, onReload: () -> Unit) {
-    Box(
-        modifier = Modifier
-            .height(34.dp)
-            .lookCard(tier = LookSurfaceTier.INSET)
-            .pressClickable(enabled = !isLoading) { onReload() }
-            .padding(horizontal = 10.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            text = if (isLoading) "· · ·" else "↻ RELOAD",
-            color = if (isLoading) TrackerColors.TextMuted else TrackerColors.TextSecondary,
-            fontSize = 9.sp,
-            fontWeight = FontWeight.Bold,
-            fontFamily = FontFamily.Monospace,
-            letterSpacing = 0.6.sp
-        )
-    }
-}
-
 // ---------------------------------------------------------------- view switch
 
 /** Segmented control: one hairline container with a filled highlight for the active view. */
@@ -311,10 +320,11 @@ private fun RegisterViewSelector(selected: RegisterView, onSelect: (RegisterView
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .height(34.dp)
+                    .heightIn(min = 34.dp)
                     .clip(spec.navPillShape)
                     .background(if (isSelected) TrackerColors.PrimaryWhite else Color.Transparent)
-                    .pressClickable { onSelect(mode) },
+                    .pressClickable { onSelect(mode) }
+                    .padding(horizontal = 6.dp, vertical = 6.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
@@ -461,7 +471,7 @@ private fun RegisterFilterBar(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(40.dp)
+                .heightIn(min = 40.dp)
                 .clip(searchShape)
                 .background(TrackerColors.SurfaceInput)
                 .border(
@@ -469,7 +479,7 @@ private fun RegisterFilterBar(
                     if (searchQuery.isNotEmpty()) TrackerColors.BorderFocused else TrackerColors.HairlineBorder,
                     searchShape
                 )
-                .padding(horizontal = 12.dp),
+                .padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
@@ -603,12 +613,12 @@ private fun FilterChipPill(
 
     Box(
         modifier = Modifier
-            .height(28.dp)
+            .heightIn(min = 28.dp)
             .clip(CircleShape)
             .background(bg)
             .border(1.dp, borderColor, CircleShape)
             .pressClickable { onClick() }
-            .padding(horizontal = 10.dp),
+            .padding(horizontal = 10.dp, vertical = 5.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(

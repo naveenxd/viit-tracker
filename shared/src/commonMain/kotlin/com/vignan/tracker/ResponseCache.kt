@@ -31,6 +31,12 @@ data class CachedReportEntry(
     val fetchedAtMs: Long,
 )
 
+/** Cached register payload alongside the epoch timestamp it was fetched at. */
+data class CachedRegisterEntry(
+    val response: AttendanceRegisterResponse,
+    val fetchedAtMs: Long,
+)
+
 /**
  * True while a cached report is still inside [ttlMs]. Returns false for missing
  * timestamps or extreme future clock skew so the UI safely refreshes.
@@ -44,6 +50,16 @@ internal fun isReportCacheFresh(
     val ageMs = nowMs - fetchedAtMs
     return ageMs in 0L..ttlMs
 }
+
+/**
+ * True while a cached register matrix is still inside [ttlMs]. Returns false
+ * for missing timestamps or future clock skew so the UI safely refreshes.
+ */
+internal fun isRegisterCacheFresh(
+    fetchedAtMs: Long?,
+    nowMs: Long = System.currentTimeMillis(),
+    ttlMs: Long = ResponseCache.REGISTER_FRESH_TTL_MS,
+): Boolean = isReportCacheFresh(fetchedAtMs, nowMs, ttlMs)
 
 /**
  * Durable cache for endpoint payloads that are not part of the live snapshot.
@@ -60,6 +76,9 @@ object ResponseCache {
 
     /** Reports within 10 minutes are served straight from cache unless the user forces a refresh. */
     const val REPORT_FRESH_TTL_MS = 10L * 60L * 1000L
+
+    /** Register matrix within 10 minutes is served from cache unless the user pulls to refresh. */
+    const val REGISTER_FRESH_TTL_MS = 10L * 60L * 1000L
 
     private val reportMemoryLock = Any()
     private val reportMemoryCache = mutableMapOf<String, CachedReportEntry>()
@@ -114,12 +133,20 @@ object ResponseCache {
     suspend fun loadRegister(
         store: CredentialStore = getCredentialStore()
     ): AttendanceRegisterResponse? =
-        read(REGISTER_KEY, AttendanceRegisterResponse.serializer(), store)
+        loadRegisterEntry(store)?.response
+
+    suspend fun loadRegisterEntry(
+        store: CredentialStore = getCredentialStore()
+    ): CachedRegisterEntry? {
+        val entry = readEntry(REGISTER_KEY, AttendanceRegisterResponse.serializer(), store) ?: return null
+        return CachedRegisterEntry(entry.first, entry.second ?: 0L)
+    }
 
     suspend fun saveRegister(
         response: AttendanceRegisterResponse,
-        store: CredentialStore = getCredentialStore()
-    ) = write(REGISTER_KEY, AttendanceRegisterResponse.serializer(), response, store)
+        store: CredentialStore = getCredentialStore(),
+        fetchedAtMs: Long = System.currentTimeMillis(),
+    ) = write(REGISTER_KEY, AttendanceRegisterResponse.serializer(), response, store, fetchedAtMs)
 
     suspend fun loadProfile(
         store: CredentialStore = getCredentialStore()
