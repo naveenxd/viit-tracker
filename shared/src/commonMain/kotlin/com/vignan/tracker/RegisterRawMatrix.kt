@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -26,6 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -72,11 +74,16 @@ private val RAW_PCT_COL_W = 48.dp
 internal fun RegisterRawView(register: AttendanceRegisterResponse) {
     val dates = register.datesTracked
     val subjects = register.subjects
+    val fontScale = LocalDensity.current.fontScale.coerceIn(1f, 1.35f)
+    val rowH = RAW_ROW_H * fontScale
+    val headerH = RAW_HEADER_H * fontScale
+    val totalsColW = RAW_TOTALS_COL_W * fontScale
+    val pctColW = RAW_PCT_COL_W * fontScale
 
     // Totals placement (Settings-driven); read here so flipping it recomposes.
     val totalsPinned = AppSettings.registerTotalsPinned
     // Full grid height: header row plus one row per subject.
-    val gridHeight = RAW_HEADER_H + RAW_ROW_H * subjects.size
+    val gridHeight = headerH + rowH * subjects.size
 
     // date -> subject -> status token, for O(1) cell lookup while drawing rows.
     val cellLookup = remember(register) {
@@ -85,15 +92,19 @@ internal fun RegisterRawView(register: AttendanceRegisterResponse) {
 
     // Per-column width from that date's widest token, floored to the header.
     // Short days stay narrow instead of every column paying the global max.
-    val columnWidths = remember(register) {
+    val columnWidths = remember(register, fontScale) {
+        val minW = RAW_MIN_CELL_W * fontScale
         dates.associateWith { date ->
             val widest = subjects.maxOfOrNull { s ->
                 cellLookup[s.subject]?.get(date)?.trim()?.length ?: 0
             } ?: 0
-            val estimated = (widest * 7).dp + 12.dp
-            if (estimated > RAW_MIN_CELL_W) estimated else RAW_MIN_CELL_W
+            val estimated = ((widest * 7).dp + 12.dp) * fontScale
+            if (estimated > minW) estimated else minW
         }
     }
+
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val subjectColW = (maxWidth * 0.28f).coerceIn(82.dp, RAW_SUBJECT_COL_W)
 
     Column(
         modifier = Modifier
@@ -135,11 +146,11 @@ internal fun RegisterRawView(register: AttendanceRegisterResponse) {
                 .padding(bottom = 10.dp)
         ) {
             // Frozen left column — subject names, one per row.
-            Column(modifier = Modifier.width(RAW_SUBJECT_COL_W)) {
+            Column(modifier = Modifier.width(subjectColW)) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(RAW_HEADER_H)
+                        .height(headerH)
                         .padding(start = 14.dp, end = 8.dp),
                     contentAlignment = Alignment.CenterStart
                 ) {
@@ -156,7 +167,7 @@ internal fun RegisterRawView(register: AttendanceRegisterResponse) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(RAW_ROW_H)
+                            .height(rowH)
                             .padding(start = 14.dp, end = 8.dp),
                         contentAlignment = Alignment.CenterStart
                     ) {
@@ -177,7 +188,7 @@ internal fun RegisterRawView(register: AttendanceRegisterResponse) {
             Box(
                 modifier = Modifier
                     .width(1.dp)
-                    .height(RAW_HEADER_H + RAW_ROW_H * subjects.size)
+                    .height(gridHeight)
                     .background(TrackerColors.HairlineBorder)
             )
 
@@ -189,16 +200,16 @@ internal fun RegisterRawView(register: AttendanceRegisterResponse) {
             LazyRow(
                 modifier = Modifier
                     .weight(1f)
-                    .height(RAW_HEADER_H + RAW_ROW_H * subjects.size),
+                    .height(gridHeight),
                 contentPadding = PaddingValues(end = 12.dp)
             ) {
                 items(dates, key = { it }) { date ->
-                    val columnWidth = columnWidths[date] ?: RAW_MIN_CELL_W
+                    val columnWidth = columnWidths[date] ?: (RAW_MIN_CELL_W * fontScale)
                     Column(modifier = Modifier.width(columnWidth)) {
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(RAW_HEADER_H),
+                                .height(headerH),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
@@ -214,7 +225,8 @@ internal fun RegisterRawView(register: AttendanceRegisterResponse) {
                         subjects.forEach { subject ->
                             RawStatusCell(
                                 status = cellLookup[subject.subject]?.get(date) ?: "-",
-                                width = columnWidth
+                                width = columnWidth,
+                                rowHeight = rowH
                             )
                         }
                     }
@@ -234,7 +246,9 @@ internal fun RegisterRawView(register: AttendanceRegisterResponse) {
                             // ATT/HELD — the portal-printed "32/34" per subject.
                             RawTotalsColumn(
                                 header = "ATT/\nHELD",
-                                width = RAW_TOTALS_COL_W,
+                                width = totalsColW,
+                                headerHeight = headerH,
+                                rowHeight = rowH,
                                 subjects = subjects
                             ) { subject ->
                                 subject.attendedHeld.ifBlank { "${subject.attended}/${subject.held}" }
@@ -252,7 +266,9 @@ internal fun RegisterRawView(register: AttendanceRegisterResponse) {
                             // Trailing percentage column — fixed 2-decimal portal style.
                             RawTotalsColumn(
                                 header = "%",
-                                width = RAW_PCT_COL_W,
+                                width = pctColW,
+                                headerHeight = headerH,
+                                rowHeight = rowH,
                                 subjects = subjects
                             ) { subject ->
                                 fixedTwoDecimals(subject.percentage)
@@ -274,7 +290,9 @@ internal fun RegisterRawView(register: AttendanceRegisterResponse) {
                 // Pinned ATT/HELD column — the portal-printed "32/34" per subject.
                 RawTotalsColumn(
                     header = "ATT/\nHELD",
-                    width = RAW_TOTALS_COL_W,
+                    width = totalsColW,
+                    headerHeight = headerH,
+                    rowHeight = rowH,
                     subjects = subjects
                 ) { subject ->
                     subject.attendedHeld.ifBlank { "${subject.attended}/${subject.held}" }
@@ -290,7 +308,9 @@ internal fun RegisterRawView(register: AttendanceRegisterResponse) {
                 // Pinned percentage column — fixed 2-decimal portal style.
                 RawTotalsColumn(
                     header = "%",
-                    width = RAW_PCT_COL_W,
+                    width = pctColW,
+                    headerHeight = headerH,
+                    rowHeight = rowH,
                     subjects = subjects
                 ) { subject ->
                     fixedTwoDecimals(subject.percentage)
@@ -299,6 +319,7 @@ internal fun RegisterRawView(register: AttendanceRegisterResponse) {
         }
 
         Spacer(modifier = Modifier.height(96.dp))
+    }
     }
 }
 
@@ -310,6 +331,8 @@ internal fun RegisterRawView(register: AttendanceRegisterResponse) {
 private fun RawTotalsColumn(
     header: String,
     width: Dp,
+    headerHeight: Dp,
+    rowHeight: Dp,
     subjects: List<RegisterSubjectLog>,
     value: (RegisterSubjectLog) -> String
 ) {
@@ -317,7 +340,7 @@ private fun RawTotalsColumn(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(RAW_HEADER_H),
+                .height(headerHeight),
             contentAlignment = Alignment.Center
         ) {
             Text(
@@ -335,7 +358,7 @@ private fun RawTotalsColumn(
             Box(
                 modifier = Modifier
                     .width(width)
-                    .height(RAW_ROW_H),
+                    .height(rowHeight),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
@@ -360,7 +383,7 @@ private fun fixedTwoDecimals(value: Double): String {
 
 /** One matrix cell: a P/A token tinted by outcome; "–" for no class that day. */
 @Composable
-private fun RawStatusCell(status: String, width: Dp) {
+private fun RawStatusCell(status: String, width: Dp, rowHeight: Dp) {
     val normalized = status.trim().uppercase().replace(" ", "")
     val hasClass = normalized.any { it == 'P' || it == 'A' }
     val wasAbsent = normalized.any { it == 'A' }
@@ -373,7 +396,7 @@ private fun RawStatusCell(status: String, width: Dp) {
     Box(
         modifier = Modifier
             .width(width)
-            .height(RAW_ROW_H),
+            .height(rowHeight),
         contentAlignment = Alignment.Center
     ) {
         Text(
