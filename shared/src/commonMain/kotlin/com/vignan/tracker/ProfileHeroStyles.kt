@@ -35,8 +35,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -47,6 +46,7 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.semantics.contentDescription
@@ -95,20 +95,35 @@ fun HoloHero(data: ProfileHeroData, modifier: Modifier, active: Boolean) {
                     rotationY = t.x * 13f
                     rotationX = -t.y * 13f
                     cameraDistance = 16f * density
-                    shadowElevation = 24.dp.toPx()
+                    shadowElevation = 14.dp.toPx()
                     shape = cardShape
                     clip = false
                 }
                 .clip(cardShape)
                 .background(Brush.verticalGradient(listOf(HoloInkTop, HoloInk)))
-                .drawBehind {
-                    val t = tilt.value
-                    // Guilloche: concentric rings that slide against the tilt.
-                    val center = Offset(size.width * (0.5f - t.x * 0.05f), size.height * (0.34f - t.y * 0.05f))
-                    var r = 24f
-                    while (r < size.width * 1.2f) {
-                        drawCircle(TitaniumSilver.copy(alpha = 0.07f), r, center, style = Stroke(1f))
-                        r += 13f
+                .drawWithCache {
+                    // Pre-build concentric guilloche rings once and translate with parallax.
+                    val ringStroke = Stroke(1f)
+                    val ringColor = TitaniumSilver.copy(alpha = 0.07f)
+                    val w = size.width
+                    val h = size.height
+                    val radii = buildList {
+                        var r = 24f
+                        while (r < w * 1.15f) {
+                            add(r)
+                            r += 18f
+                        }
+                    }
+                    val cx = w * 0.5f
+                    val cy = h * 0.34f
+                    onDrawBehind {
+                        val t = tilt.value
+                        translate(left = -t.x * w * 0.05f, top = -t.y * h * 0.05f) {
+                            val center = Offset(cx, cy)
+                            radii.forEach { r ->
+                                drawCircle(ringColor, r, center, style = ringStroke)
+                            }
+                        }
                     }
                 }
                 .drawWithTiltFoil(tilt)
@@ -182,43 +197,45 @@ fun HoloHero(data: ProfileHeroData, modifier: Modifier, active: Boolean) {
     }
 }
 
-/** Metallic edge and a sliding glare, both steered by [tilt]. */
+/** Metallic edge and a sliding glare, cached in drawWithCache and translated by [tilt]. */
 private fun Modifier.drawWithTiltFoil(
     tilt: androidx.compose.runtime.State<Offset>
-): Modifier = this.drawWithContent {
-    drawContent()
-    val t = tilt.value
+): Modifier = this.drawWithCache {
     val w = size.width
     val h = size.height
-    // Soft diagonal glare.
-    drawRect(
-        Brush.linearGradient(
-            colors = listOf(Color.Transparent, Color.White.copy(alpha = 0.09f), TitaniumHighlight.copy(alpha = 0.06f), Color.Transparent),
-            start = Offset(w * (0.05f - t.x * 0.9f), h * (0f - t.y * 0.4f)),
-            end = Offset(w * (0.65f - t.x * 0.9f), h * (1f - t.y * 0.4f))
-        )
-    )
-    // Light pooled where the card faces the viewer.
-    drawRect(
-        Brush.radialGradient(
-            colors = listOf(Color.White.copy(alpha = 0.10f), Color.Transparent),
-            center = Offset(w * (0.5f + t.x * 0.5f), h * (0.3f + t.y * 0.5f)),
-            radius = w * 0.75f
-        )
-    )
-    // Static crisp metallic edge — no rotating square overlay.
     val radius = 24.dp.toPx()
-    drawRoundRect(
-        brush = Brush.linearGradient(
-            listOf(
-                TitaniumSilver.copy(alpha = 0.40f),
-                TitaniumHighlight.copy(alpha = 0.25f),
-                TitaniumSilver.copy(alpha = 0.18f),
-            )
-        ),
-        cornerRadius = CornerRadius(radius),
-        style = Stroke(1.2.dp.toPx())
+    val poolRadius = w * 0.75f
+    val glareBrush = Brush.linearGradient(
+        colors = listOf(Color.Transparent, Color.White.copy(alpha = 0.09f), TitaniumHighlight.copy(alpha = 0.06f), Color.Transparent),
+        start = Offset(w * 0.05f, 0f),
+        end = Offset(w * 0.65f, h)
     )
+    val poolBrush = Brush.radialGradient(
+        colors = listOf(Color.White.copy(alpha = 0.10f), Color.Transparent),
+        center = Offset.Zero,
+        radius = poolRadius
+    )
+    val rimBrush = Brush.linearGradient(
+        listOf(
+            TitaniumSilver.copy(alpha = 0.40f),
+            TitaniumHighlight.copy(alpha = 0.25f),
+            TitaniumSilver.copy(alpha = 0.18f),
+        )
+    )
+    val rimStroke = Stroke(1.2.dp.toPx())
+    val corner = CornerRadius(radius)
+
+    onDrawWithContent {
+        drawContent()
+        val t = tilt.value
+        translate(left = -t.x * w * 0.9f, top = -t.y * h * 0.4f) {
+            drawRect(brush = glareBrush, topLeft = Offset(-w, -h), size = Size(w * 3f, h * 3f))
+        }
+        translate(left = w * (0.5f + t.x * 0.5f), top = h * (0.3f + t.y * 0.5f)) {
+            drawCircle(brush = poolBrush, radius = poolRadius, center = Offset.Zero)
+        }
+        drawRoundRect(brush = rimBrush, cornerRadius = corner, style = rimStroke)
+    }
 }
 
 @Composable

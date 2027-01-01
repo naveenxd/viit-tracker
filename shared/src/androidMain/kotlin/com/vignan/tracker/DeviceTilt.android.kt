@@ -18,14 +18,19 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 
+import kotlin.math.abs
+
 /** Angle that counts as full deflection (radians, about 25 degrees). */
 private const val FULL_TILT = 0.436f
 
 /** Share of each new reading blended into the filtered value. */
-private const val SMOOTHING = 0.14f
+private const val SMOOTHING = 0.18f
 
 /** How quickly the resting pose follows a slowly changing grip. */
 private const val RECENTER = 0.004f
+
+/** Ignore sub-pixel sensor jitter so resting devices never trigger draw passes. */
+private const val DEADZONE = 0.004f
 
 private fun animationsAllowed(): Boolean =
     AppSettings.motionEnabled &&
@@ -57,6 +62,8 @@ actual fun rememberDeviceTilt(enabled: Boolean): State<Offset> {
         var hasBase = false
         var x = 0f
         var y = 0f
+        var lastEmittedX = 0f
+        var lastEmittedY = 0f
 
         val listener = object : SensorEventListener {
             override fun onSensorChanged(event: SensorEvent) {
@@ -78,7 +85,11 @@ actual fun rememberDeviceTilt(enabled: Boolean): State<Offset> {
                 val targetY = ((pitch - basePitch) / FULL_TILT).coerceIn(-1f, 1f)
                 x += (targetX - x) * SMOOTHING
                 y += (targetY - y) * SMOOTHING
-                tilt.value = Offset(x, y)
+                if (abs(x - lastEmittedX) >= DEADZONE || abs(y - lastEmittedY) >= DEADZONE) {
+                    lastEmittedX = x
+                    lastEmittedY = y
+                    tilt.value = Offset(x, y)
+                }
             }
 
             override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
@@ -88,7 +99,7 @@ actual fun rememberDeviceTilt(enabled: Boolean): State<Offset> {
         fun start() {
             if (!registered) {
                 hasBase = false
-                registered = manager.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_GAME)
+                registered = manager.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_UI)
             }
         }
         fun stop() {
