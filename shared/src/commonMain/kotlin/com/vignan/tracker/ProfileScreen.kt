@@ -33,7 +33,11 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -74,7 +78,7 @@ enum class ProfileSection(val label: String) {
     FEES_RECORD("RECORDS")
 }
 
-@OptIn(ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun ProfileScreen(
     liveResponse: LiveAttendanceResponse?,
@@ -159,10 +163,26 @@ fun ProfileScreen(
     }
 
     CompositionLocalProvider(LocalProfileStyle provides pageStyle) {
+    val pullState = rememberPullToRefreshState()
+    PullToRefreshBox(
+        isRefreshing = isRefreshing,
+        onRefresh = onRefresh,
+        state = pullState,
+        indicator = {
+            PullToRefreshDefaults.Indicator(
+                state = pullState,
+                isRefreshing = isRefreshing,
+                containerColor = TrackerColors.SurfaceElevated,
+                color = TrackerColors.PrimaryWhite,
+                modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding()
+            )
+        },
+        modifier = modifier.fillMaxSize()
+    ) {
     LazyColumn(
         state = listState,
         // Backdrop first, so it reaches under the status bar.
-        modifier = modifier.fillMaxSize().appBackdrop(pageStyle).statusBarsPadding(),
+        modifier = Modifier.fillMaxSize().appBackdrop(pageStyle).statusBarsPadding(),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 14.dp,
             bottom = 86.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
         ),
@@ -179,28 +199,20 @@ fun ProfileScreen(
                     ?.let { "Last synced ${formatFetchedAt(it)}" }
                     ?: "Awaiting first sync",
                 onSettingsClick = onOpenSettings,
-                trailing = {
-                    HeaderIconButton(
-                        onClick = onRefresh,
-                        enabled = !isRefreshing,
-                        contentDescription = if (isRefreshing) "Syncing with ERP" else "Sync from ERP"
-                    ) {
-                        if (isRefreshing) {
+                trailing = if (isRefreshing) {
+                    {
+                        Box(
+                            modifier = Modifier.size(34.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
                             CircularProgressIndicator(
                                 modifier = Modifier.size(14.dp),
                                 color = TrackerColors.TextMuted,
                                 strokeWidth = 1.5.dp
                             )
-                        } else {
-                            Text(
-                                text = "↻",
-                                color = TrackerColors.TextSecondary,
-                                fontSize = 21.sp,
-                                fontFamily = FontFamily.SansSerif
-                            )
                         }
                     }
-                }
+                } else null
             )
         }
 
@@ -459,7 +471,7 @@ fun ProfileScreen(
                         if (marks == null || (marks.semesters.isEmpty() && marks.attendance.isEmpty())) {
                             ProfileCard(title = "MARKS") {
                                 Text(
-                                    if (isRefreshing) "Syncing…" else "No marks found. Use the reload button above to sync.",
+                                    if (isRefreshing) "Syncing…" else "No marks found. Pull down to sync.",
                                     color = TrackerColors.TextMuted, fontSize = 12.sp
                                 )
                             }
@@ -476,6 +488,7 @@ fun ProfileScreen(
                 }
             }
         }
+    }
     }
     }
 }
