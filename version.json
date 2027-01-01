@@ -1,35 +1,48 @@
 {
-  "latest_version": "1.6.0",
-  "latest_build": 12,
-  "apk_build": 12,
-  "apk_url": "https://github.com/naveenxd/viit-tracker/releases/download/v1.6.0/viit-tracker-1.6.0.apk",
+  "latest_version": "1.6.1",
+  "latest_build": 13,
+  "apk_build": 13,
+  "apk_url": "https://github.com/naveenxd/viit-tracker/releases/download/v1.6.1/viit-tracker-1.6.1.apk",
   "apk_urls": {
-    "arm64-v8a": "https://github.com/naveenxd/viit-tracker/releases/download/v1.6.0/viit-tracker-1.6.0-arm64-v8a.apk",
-    "armeabi-v7a": "https://github.com/naveenxd/viit-tracker/releases/download/v1.6.0/viit-tracker-1.6.0-armeabi-v7a.apk",
-    "x86_64": "https://github.com/naveenxd/viit-tracker/releases/download/v1.6.0/viit-tracker-1.6.0-x86_64.apk"
+    "arm64-v8a": "https://github.com/naveenxd/viit-tracker/releases/download/v1.6.1/viit-tracker-1.6.1-arm64-v8a.apk",
+    "armeabi-v7a": "https://github.com/naveenxd/viit-tracker/releases/download/v1.6.1/viit-tracker-1.6.1-armeabi-v7a.apk",
+    "x86_64": "https://github.com/naveenxd/viit-tracker/releases/download/v1.6.1/viit-tracker-1.6.1-x86_64.apk"
   },
   "apk_builds": {
-    "arm64-v8a": 12,
-    "armeabi-v7a": 12,
-    "x86_64": 12
+    "arm64-v8a": 13,
+    "armeabi-v7a": 13,
+    "x86_64": 13
   },
   "sha256": {
-    "arm64-v8a": "e1432285b3b0dedea3b1298746d6dc8e5fb477157f0c2f2c19a7aaeb3c576d31",
-    "armeabi-v7a": "087583c8f1d58e27f93feef920180dccf30d75b818c35c3f9e8a461ce071e641",
-    "x86_64": "dea408b6f9b19bceb3ead8f8f7f9aa298c53fa89fb2bc80e7af740cfb7e97530",
-    "universal": "441538bad3057b263bd0fa988fea3be4671c2d56341e2c409845679b95e684a2"
+    "arm64-v8a": "9feb1c7ef3717f73e10df2304938b51b2a77baebd88146b1a42cd3c1b915f755",
+    "armeabi-v7a": "40fe12d06ba6435ff99326c53e9dba9a4eeaa0b4f15c6798284161ae4f4a0026",
+    "x86_64": "b53c6df51db7fb46d523df85212d3bc30c15b867896496c842d1cbc81c21a4ee",
+    "universal": "443be08d2fab66e5c3fbde3a8a1558a6989e9f6d55855b3c6bd5ce19d9ed2734"
   },
   "changelog": [
-    "Rebuilt all 6 non-Classic app looks (Cover, Lanyard ID, Flip ID, Wallet Pass, Holo titanium, and Poster) across every screen with bundled Anton, Archivo, and Space Grotesk display fonts while keeping Classic untouched",
-    "Rebuilt all 7 home-screen widget themes on Canvas for Dark, AMOLED, and Light modes — including Classic's warm brownish-espresso finish, Wallet transparent C-cutouts and barcode, Holo titanium sheen, and Poster stamps — with today's period chips in both Full and Standard layouts and balanced spacing down to 110dp",
-    "Added 8 switchable launcher app icons with a carousel picker in Settings and the Notebook Doodle default icon",
-    "Added 10-minute TTL and per-section caching to Attendance Report for instant Month, Till Now, and From–To switching, fixed stale-mode prompts, simplified the subject drill-down sheet, and fixed the pull-to-refresh spinner",
-    "Added search, filter chips, and pull-to-refresh to Register; hold-to-drag scrubbing and smoother transitions to the floating pill nav bar; and live damped horizontal day swiping with actual slot times to Timetable",
-    "Added typographic PDF exports (report, parsed register, and raw matrix), expandable CSV/JSON share rows, configurable period counts, and developer credits in Settings",
-    "Fixed Morning Digest notifications (ignoring non-class slots and empty days, monochrome icon, 24-hour clock), instant widget updates on theme/AMOLED toggle, and leftover ATTED / HELD labels"
+    "Fixed responsiveness across different DPIs and font scales — prevented clipped subject names inside Bunk periods today (auto-wrapping rows by width and font scale), flexible Timetable accent bar, adaptive Projection buffer column, scalable raw Register matrix, and min-height buttons/inputs across all screens",
+    "Added 10-minute TTL caching (memory + disk) to the Register tab so reopening it renders instantly without redundant network requests or spinners",
+    "Unified refresh UX around pull-to-refresh across Home, Attendance, Register, and Profile — replaced the redundant Home Refresh button with a compact sync status row, dropped Register's Reload chip and Till Now's Reload button, and added pull-to-refresh to Profile",
+    "Improved scrolling and transition smoothness across all 7 themes — cached backdrops and card/foil shaders (batched dot/grid drawing and cached guilloche/hatch patterns), trimmed off-screen stagger animations, switched Projection swipes to GPU translation, added LazyColumn keys, and throttled/paused Holo tilt sensing while scrolling or stationary",
+    "Made bottom navigation sliding instant and smooth by switching from long-press drag to immediate horizontal drag with GPU-composited pill translation and tighter crossfades",
+    "Replaced confusing Holo SR / SSR labels with clear SAFE, BORDER, and RISK status text in both the app and home-screen widget",
+    "Fixed a double-% typo in below-target attendance alert notifications"
   ],
   "force_update": false,
   "history": [
+    {
+      "version": "1.6.1",
+      "build": 13,
+      "changelog": [
+        "Fixed responsiveness across different DPIs and font scales — prevented clipped subject names inside Bunk periods today (auto-wrapping rows by width and font scale), flexible Timetable accent bar, adaptive Projection buffer column, scalable raw Register matrix, and min-height buttons/inputs across all screens",
+        "Added 10-minute TTL caching (memory + disk) to the Register tab so reopening it renders instantly without redundant network requests or spinners",
+        "Unified refresh UX around pull-to-refresh across Home, Attendance, Register, and Profile — replaced the redundant Home Refresh button with a compact sync status row, dropped Register's Reload chip and Till Now's Reload button, and added pull-to-refresh to Profile",
+        "Improved scrolling and transition smoothness across all 7 themes — cached backdrops and card/foil shaders (batched dot/grid drawing and cached guilloche/hatch patterns), trimmed off-screen stagger animations, switched Projection swipes to GPU translation, added LazyColumn keys, and throttled/paused Holo tilt sensing while scrolling or stationary",
+        "Made bottom navigation sliding instant and smooth by switching from long-press drag to immediate horizontal drag with GPU-composited pill translation and tighter crossfades",
+        "Replaced confusing Holo SR / SSR labels with clear SAFE, BORDER, and RISK status text in both the app and home-screen widget",
+        "Fixed a double-% typo in below-target attendance alert notifications"
+      ]
+    },
     {
       "version": "1.6.0",
       "build": 12,
