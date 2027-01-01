@@ -64,7 +64,7 @@ class PeriodicWorker(appContext: Context, params: WorkerParameters) :
         if (prefs.getString("danger_day", "") == today) return
         prefs.edit().putString("danger_day", today).apply()
         notify(context, 2001, "Attendance below target",
-            "You are at ${formatPercentage(pct)}% and your target is ${target.toInt()}%. Open the app to see safe skips.")
+            "You are at ${formatPercentage(pct)} and your target is ${target.toInt()}%. Open the app to see safe skips.")
     }
 
     private suspend fun updateNotice(context: Context) {
