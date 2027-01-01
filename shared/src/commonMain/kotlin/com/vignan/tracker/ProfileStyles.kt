@@ -45,7 +45,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -53,6 +53,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PointMode
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
@@ -531,13 +532,23 @@ private fun StripDivider() {
     )
 }
 
-/** Diagonal hairlines, the same texture on every banner and card. */
-internal fun Modifier.diagonalHatch(color: Color, spacing: Dp = 16.dp): Modifier = drawBehind {
+/** Diagonal hairlines cached across scroll frames and batched into one draw call. */
+internal fun Modifier.diagonalHatch(color: Color, spacing: Dp = 16.dp): Modifier = drawWithCache {
     val step = spacing.toPx()
-    var x = -size.height
-    while (x < size.width) {
-        drawLine(color, Offset(x, size.height), Offset(x + size.height, 0f), strokeWidth = 1f)
-        x += step
+    val w = size.width
+    val h = size.height
+    val lines = buildList {
+        var x = -h
+        while (x < w) {
+            add(Offset(x, h))
+            add(Offset(x + h, 0f))
+            x += step
+        }
+    }
+    onDrawBehind {
+        if (lines.isNotEmpty()) {
+            drawPoints(lines, PointMode.Lines, color, strokeWidth = 1f)
+        }
     }
 }
 
@@ -869,13 +880,23 @@ internal fun Modifier.idCardFace(shape: RoundedCornerShape): Modifier = this
         )
     )
     .border(1.dp, TrackerColors.HairlineBorderLight, shape)
-    .drawBehind {
-        val center = Offset(size.width * 0.92f, size.height * 0.12f)
+    .drawWithCache {
+        val w = size.width
+        val h = size.height
+        val center = Offset(w * 0.92f, h * 0.12f)
         val line = TrackerColors.HairlineBorderLight.copy(alpha = 0.55f)
-        var r = 18f
-        while (r < size.width * 1.1f) {
-            drawCircle(line, radius = r, center = center, style = Stroke(1f))
-            r += 14f
+        val stroke = Stroke(1f)
+        val radii = buildList {
+            var r = 18f
+            while (r < w * 1.1f) {
+                add(r)
+                r += 14f
+            }
+        }
+        onDrawBehind {
+            radii.forEach { r ->
+                drawCircle(line, radius = r, center = center, style = stroke)
+            }
         }
     }
 
