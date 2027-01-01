@@ -4,11 +4,13 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -21,6 +23,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
@@ -184,24 +187,43 @@ internal fun TodayPeriodBunkCard(
         look = look,
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            // Seven columns are only a wrapping threshold, not reserved space.
-            // Every row lets its real periods share the full available width.
-            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                slots.chunked(7).forEach { rowSlots ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(5.dp)
-                    ) {
-                        rowSlots.forEach { slot ->
-                            val isSelected = slot.number in selected
-                            PeriodChip(
-                                slot = slot,
-                                subjectTag = periodSubjects[slot.number],
-                                showLabelSlot = showLabels,
-                                selected = isSelected,
-                                onClick = { ProjectionMarks.togglePeriodToday(slot.number) },
-                                modifier = Modifier.weight(1f)
-                            )
+            // Dynamically pick how many chips fit comfortably per row based on
+            // screen width and system font scale so subject tags never squeeze
+            // or clip on narrow / high-DPI devices.
+            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
+                val gap = 5.dp
+                val minChipWidth = (42.dp * fontScale.coerceAtMost(1.35f))
+                val maxCols = ((maxWidth + gap) / (minChipWidth + gap))
+                    .toInt()
+                    .coerceIn(3, 7)
+                val rowSize = when {
+                    slots.size <= maxCols -> slots.size.coerceAtLeast(1)
+                    // Avoid an awkward single-chip orphan row when wrapping.
+                    slots.size <= maxCols + 1 -> (slots.size + 1) / 2
+                    else -> maxCols
+                }
+
+                Column(verticalArrangement = Arrangement.spacedBy(gap)) {
+                    slots.chunked(rowSize).forEach { rowSlots ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(gap)
+                        ) {
+                            rowSlots.forEach { slot ->
+                                val isSelected = slot.number in selected
+                                PeriodChip(
+                                    slot = slot,
+                                    subjectTag = periodSubjects[slot.number],
+                                    showLabelSlot = showLabels,
+                                    selected = isSelected,
+                                    onClick = { ProjectionMarks.togglePeriodToday(slot.number) },
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                            repeat(rowSize - rowSlots.size) {
+                                Spacer(modifier = Modifier.weight(1f))
+                            }
                         }
                     }
                 }
@@ -281,33 +303,43 @@ private fun PeriodChip(
     }
     Box(
         modifier = modifier
-            .height(if (showLabelSlot) 44.dp else 34.dp)
+            .heightIn(min = if (showLabelSlot) 48.dp else 36.dp)
             .clip(chipShape)
             .background(background)
             .border(chipBorderWidth, finalBorderColor, chipShape)
             .then(if (clickable) Modifier.pressClickable(onClick = onClick) else Modifier)
+            .padding(horizontal = 2.dp, vertical = if (showLabelSlot) 6.dp else 5.dp)
             .semantics { contentDescription = description },
         contentAlignment = Alignment.Center
     ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(1.dp)
+        ) {
             Text(
                 text = "${slot.number}",
                 color = foreground,
                 fontSize = 13.sp,
+                lineHeight = 14.sp,
                 fontWeight = FontWeight.Bold,
                 fontFamily = FontFamily.Monospace,
-                textAlign = TextAlign.Center
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                softWrap = false
             )
             if (showLabelSlot && !subjectTag.isNullOrBlank()) {
                 Text(
                     text = subjectTag,
                     color = tagColor,
-                    fontSize = 7.5.sp,
+                    fontSize = 8.sp,
+                    lineHeight = 10.sp,
                     fontWeight = FontWeight.SemiBold,
                     fontFamily = FontFamily.Monospace,
+                    textAlign = TextAlign.Center,
                     maxLines = 1,
-                    overflow = TextOverflow.Clip,
-                    letterSpacing = 0.2.sp
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
+                    letterSpacing = 0.1.sp
                 )
             }
         }
