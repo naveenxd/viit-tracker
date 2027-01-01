@@ -37,7 +37,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.PointMode
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -297,13 +299,24 @@ internal fun Modifier.appBackdrop(look: ProfileStyle = LocalAppLook.current): Mo
     val isLight = TrackerColors.isLight
     val page = clipToBounds()
     return when (look) {
-        ProfileStyle.CLASSIC -> page.drawBehind {
-            // Subtle warm editorial column guides.
+        ProfileStyle.CLASSIC -> page.drawWithCache {
+            // Subtle warm editorial column guides, cached across scroll frames.
             val step = 48.dp.toPx()
-            var x = step
-            while (x < size.width) {
-                drawLine(line.copy(alpha = 0.35f), Offset(x, 0f), Offset(x, size.height), strokeWidth = 1f)
-                x += step
+            val guideColor = line.copy(alpha = 0.35f)
+            val w = size.width
+            val h = size.height
+            val lines = buildList {
+                var x = step
+                while (x < w) {
+                    add(Offset(x, 0f))
+                    add(Offset(x, h))
+                    x += step
+                }
+            }
+            onDrawBehind {
+                if (lines.isNotEmpty()) {
+                    drawPoints(lines, PointMode.Lines, guideColor, strokeWidth = 1f)
+                }
             }
         }
         ProfileStyle.COVER -> page.drawWithCache {
@@ -315,45 +328,76 @@ internal fun Modifier.appBackdrop(look: ProfileStyle = LocalAppLook.current): Mo
             )
             onDrawBehind { drawRect(brush) }
         }
-        ProfileStyle.LANYARD -> page.drawBehind {
+        ProfileStyle.LANYARD -> page.drawWithCache {
             val step = 18.dp.toPx()
-            val dot = 1.1.dp.toPx()
-            var y = step / 2
-            while (y < size.height) {
-                var x = step / 2
-                while (x < size.width) {
-                    drawCircle(line.copy(alpha = 0.7f), dot, Offset(x, y))
-                    x += step
+            val dotWidth = 2.2.dp.toPx()
+            val dotColor = line.copy(alpha = 0.7f)
+            val w = size.width
+            val h = size.height
+            val points = buildList {
+                var y = step / 2f
+                while (y < h) {
+                    var x = step / 2f
+                    while (x < w) {
+                        add(Offset(x, y))
+                        x += step
+                    }
+                    y += step
                 }
-                y += step
+            }
+            onDrawBehind {
+                if (points.isNotEmpty()) {
+                    drawPoints(points, PointMode.Points, dotColor, strokeWidth = dotWidth, cap = StrokeCap.Round)
+                }
             }
         }
-        ProfileStyle.FLIP -> page.drawBehind {
-            // Precision matte graph-paper grid.
+        ProfileStyle.FLIP -> page.drawWithCache {
+            // Precision matte graph-paper grid, batched into a single draw call.
             val step = 28.dp.toPx()
             val grid = line.copy(alpha = if (isLight) 0.45f else 0.35f)
-            var x = step
-            while (x < size.width) {
-                drawLine(grid, Offset(x, 0f), Offset(x, size.height), strokeWidth = 1f)
-                x += step
-            }
-            var y = step
-            while (y < size.height) {
-                drawLine(grid, Offset(0f, y), Offset(size.width, y), strokeWidth = 1f)
-                y += step
-            }
-        }
-        ProfileStyle.WALLET -> page.drawBehind {
-            val step = 18.dp.toPx()
-            val dot = 1.1.dp.toPx()
-            var y = step / 2
-            while (y < size.height) {
-                var x = step / 2
-                while (x < size.width) {
-                    drawCircle(ink.copy(alpha = 0.06f), dot, Offset(x, y))
+            val w = size.width
+            val h = size.height
+            val lines = buildList {
+                var x = step
+                while (x < w) {
+                    add(Offset(x, 0f))
+                    add(Offset(x, h))
                     x += step
                 }
-                y += step
+                var y = step
+                while (y < h) {
+                    add(Offset(0f, y))
+                    add(Offset(w, y))
+                    y += step
+                }
+            }
+            onDrawBehind {
+                if (lines.isNotEmpty()) {
+                    drawPoints(lines, PointMode.Lines, grid, strokeWidth = 1f)
+                }
+            }
+        }
+        ProfileStyle.WALLET -> page.drawWithCache {
+            val step = 18.dp.toPx()
+            val dotWidth = 2.2.dp.toPx()
+            val dotColor = ink.copy(alpha = 0.06f)
+            val w = size.width
+            val h = size.height
+            val points = buildList {
+                var y = step / 2f
+                while (y < h) {
+                    var x = step / 2f
+                    while (x < w) {
+                        add(Offset(x, y))
+                        x += step
+                    }
+                    y += step
+                }
+            }
+            onDrawBehind {
+                if (points.isNotEmpty()) {
+                    drawPoints(points, PointMode.Points, dotColor, strokeWidth = dotWidth, cap = StrokeCap.Round)
+                }
             }
         }
         ProfileStyle.HOLO -> page.drawWithCache {
@@ -370,14 +414,16 @@ internal fun Modifier.appBackdrop(look: ProfileStyle = LocalAppLook.current): Mo
             )
             onDrawBehind { drawRect(brush) }
         }
-        ProfileStyle.POSTER -> page.drawBehind {
-            rotate(-6f) {
-                listOf(0.28f to 52.dp, 0.76f to 26.dp).forEach { (at, height) ->
-                    drawRect(
-                        ink.copy(alpha = 0.025f),
-                        Offset(-size.width, size.height * at),
-                        Size(size.width * 3, height.toPx()),
-                    )
+        ProfileStyle.POSTER -> page.drawWithCache {
+            val stripeColor = ink.copy(alpha = 0.025f)
+            val band1Y = size.height * 0.28f
+            val band1H = 52.dp.toPx()
+            val band2Y = size.height * 0.76f
+            val band2H = 26.dp.toPx()
+            onDrawBehind {
+                rotate(-6f) {
+                    drawRect(stripeColor, Offset(-size.width, band1Y), Size(size.width * 3, band1H))
+                    drawRect(stripeColor, Offset(-size.width, band2Y), Size(size.width * 3, band2H))
                 }
             }
         }
@@ -453,57 +499,62 @@ internal fun Modifier.lookCard(
             this
                 .clip(shape)
                 .background(bg)
-                .drawBehind {
-                    if (tier != LookSurfaceTier.INSET) {
-                        // Top smart-card magnetic strip + visible top-right flip-corner fold.
-                        val stripH = 5.dp.toPx()
-                        drawRect(color = stripeColor, size = Size(size.width, stripH))
-                        drawLine(
-                            color = TrackerColors.HairlineBorderLight,
-                            start = Offset(0f, stripH),
-                            end = Offset(size.width, stripH),
-                            strokeWidth = 1f,
-                        )
-                        val foldSize = 16.dp.toPx()
-                        val fold = Path().apply {
-                            moveTo(size.width - foldSize, 0f)
-                            lineTo(size.width, 0f)
-                            lineTo(size.width, foldSize)
-                            close()
+                .drawWithCache {
+                    val stripH = 5.dp.toPx()
+                    val foldSize = 16.dp.toPx()
+                    val fold = Path().apply {
+                        moveTo(size.width - foldSize, 0f)
+                        lineTo(size.width, 0f)
+                        lineTo(size.width, foldSize)
+                        close()
+                    }
+                    onDrawBehind {
+                        if (tier != LookSurfaceTier.INSET) {
+                            // Top smart-card magnetic strip + visible top-right flip-corner fold.
+                            drawRect(color = stripeColor, size = Size(size.width, stripH))
+                            drawLine(
+                                color = borderColor,
+                                start = Offset(0f, stripH),
+                                end = Offset(size.width, stripH),
+                                strokeWidth = 1f,
+                            )
+                            drawPath(fold, color = cornerAccent)
                         }
-                        drawPath(fold, color = cornerAccent)
                     }
                 }
                 .border(1.dp, borderColor, shape)
         }
 
-        ProfileStyle.WALLET -> this
-            .clip(shape)
-            .background(bg)
-            .drawBehind {
-                if (tier != LookSurfaceTier.INSET) {
-                    // Clean ticket corner-stub rule at bottom edge (zero risk of crossing text!).
+        ProfileStyle.WALLET -> {
+            val dashColor = TrackerColors.HairlineBorderLight.copy(alpha = 0.55f)
+            this
+                .clip(shape)
+                .background(bg)
+                .drawWithCache {
+                    val dashEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 7f))
                     val y = size.height - 4.dp.toPx()
-                    drawLine(
-                        color = TrackerColors.HairlineBorderLight.copy(alpha = 0.55f),
-                        start = Offset(14.dp.toPx(), y),
-                        end = Offset(size.width - 14.dp.toPx(), y),
-                        strokeWidth = 1.5f,
-                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 7f)),
-                    )
+                    val inset = 14.dp.toPx()
+                    onDrawBehind {
+                        if (tier != LookSurfaceTier.INSET) {
+                            // Clean ticket corner-stub rule at bottom edge (zero risk of crossing text!).
+                            drawLine(
+                                color = dashColor,
+                                start = Offset(inset, y),
+                                end = Offset(size.width - inset, y),
+                                strokeWidth = 1.5f,
+                                pathEffect = dashEffect,
+                            )
+                        }
+                    }
                 }
-            }
-            .border(1.dp, TrackerColors.HairlineBorderLight, shape)
+                .border(1.dp, TrackerColors.HairlineBorderLight, shape)
+        }
 
         ProfileStyle.HOLO -> {
-            val foilBrush = Brush.linearGradient(
-                listOf(
-                    if (isLight) Color(0xFF94A3B8) else TitaniumHighlight.copy(alpha = 0.55f),
-                    if (isLight) Color(0xFFCBD5E1).copy(alpha = 0.45f) else Color.White.copy(alpha = 0.08f),
-                    if (isLight) Color(0xFF64748B).copy(alpha = 0.45f) else TitaniumSilver.copy(alpha = 0.40f),
-                ),
-            )
-            val sheenAlpha = if (isLight) 0.16f else 0.07f
+            // Single cached titanium sheen + crisp solid rim border avoids per-frame
+            // gradient-stroke shader churn during fast scrolling.
+            val borderColor = if (isLight) TitaniumBorderLight else TitaniumBorderDark
+            val sheenAlpha = if (isLight) 0.14f else 0.06f
             this
                 .clip(shape)
                 .background(bg)
@@ -520,7 +571,7 @@ internal fun Modifier.lookCard(
                     )
                     onDrawBehind { drawRect(sheen) }
                 }
-                .border(1.1.dp, foilBrush, shape)
+                .border(1.dp, borderColor, shape)
         }
 
         ProfileStyle.POSTER -> {
@@ -866,16 +917,14 @@ internal fun LookProgressBar(
     }
 }
 
-/** Rarity/status prefix for badges across Home, Report, Drill-down, and Widget. */
+/** Status label for badges across Home, Report, Drill-down, and Widget. */
 internal fun lookStatusLabel(
     baseLabel: String,
     look: ProfileStyle,
 ): String = when (look) {
     ProfileStyle.HOLO -> when (baseLabel.uppercase()) {
-        "SAFE" -> "SSR · SAFE"
-        "BORDERLINE", "BORDER" -> "SR · BORDER"
-        "DANGER", "CRITICAL", "AT RISK" -> "RISK · $baseLabel"
-        else -> baseLabel
+        "BORDERLINE", "BORDER" -> "BORDER"
+        else -> baseLabel.uppercase()
     }
     ProfileStyle.POSTER -> baseLabel.uppercase()
     else -> baseLabel

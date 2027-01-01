@@ -274,6 +274,8 @@ fun rememberShimmerAlpha(
  */
 @Composable
 fun Modifier.staggeredAppear(index: Int): Modifier {
+    if (!AppSettings.motionEnabled || index >= Motion.StaggerMax) return this
+
     var appeared by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { appeared = true }
 
@@ -281,7 +283,7 @@ fun Modifier.staggeredAppear(index: Int): Modifier {
         targetValue = if (appeared) 1f else 0f,
         animationSpec = motionTween<Float>(
             durationMillis = Motion.Medium,
-            delayMillis = index.coerceAtMost(Motion.StaggerMax) * Motion.StaggerStep
+            delayMillis = index * Motion.StaggerStep
         ),
         label = "staggeredAppear"
     )
