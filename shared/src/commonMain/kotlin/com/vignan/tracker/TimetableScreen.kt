@@ -11,9 +11,11 @@ import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -459,11 +461,15 @@ private fun RealTimeNowCard(
         look = look
     ) {
         val showInlineMeta = look == ProfileStyle.CLASSIC
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             Box(
                 modifier = Modifier
                     .width(4.dp)
-                    .height(if (showInlineMeta) 84.dp else 54.dp)
+                    .fillMaxHeight()
+                    .heightIn(min = if (showInlineMeta) 56.dp else 36.dp)
                     .clip(CircleShape)
                     .background(statusColor)
             )
