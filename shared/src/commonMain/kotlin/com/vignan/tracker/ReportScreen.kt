@@ -375,18 +375,30 @@ fun ReportScreen(
                     )
                 }
                 ReportMode.TILL_NOW -> {
-                    Text(
-                        text = "Every class from the start of the semester through today.",
-                        color = TrackerColors.TextSecondary,
-                        fontSize = 11.sp,
-                        fontFamily = FontFamily.Monospace
-                    )
-                    ReportLoadButton(
-                        enabled = !isReportLoading,
-                        onClick = { loadForMode(forceRefresh = true) },
-                        label = "Reload",
-                        modifier = Modifier.fillMaxWidth()
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Every class from semester start through today.",
+                            color = TrackerColors.TextSecondary,
+                            fontSize = 11.sp,
+                            fontFamily = FontFamily.Monospace,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = if (isReportLoading) "SYNCING…" else "PULL TO REFRESH",
+                            color = TrackerColors.TextSubtle,
+                            fontSize = 8.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            fontFamily = FontFamily.Monospace,
+                            letterSpacing = 0.6.sp,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
                 }
                 ReportMode.FROM_TO -> {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -536,10 +548,11 @@ private fun ReportModeSelector(selected: ReportMode, onSelect: (ReportMode) -> U
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .height(34.dp)
+                    .heightIn(min = 34.dp)
                     .clip(spec.navPillShape)
                     .background(if (isSelected) TrackerColors.PrimaryWhite else Color.Transparent)
-                    .pressClickable { onSelect(mode) },
+                    .pressClickable { onSelect(mode) }
+                    .padding(horizontal = 4.dp, vertical = 6.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
@@ -624,12 +637,12 @@ private fun ReportDatePickerField(
     val fieldShape = RoundedCornerShape(lookSpecOf(LocalAppLook.current).insetRadius)
     Row(
         modifier = modifier
-            .height(46.dp)
+            .heightIn(min = 46.dp)
             .clip(fieldShape)
             .background(TrackerColors.SurfaceInput)
             .border(1.dp, TrackerColors.HairlineBorder, fieldShape)
             .pressClickable(pressedScale = 0.99f) { onClick() }
-            .padding(horizontal = 14.dp),
+            .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
@@ -692,7 +705,7 @@ private fun ReportDropdownField(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(46.dp)
+                .heightIn(min = 46.dp)
                 .clip(fieldShape)
                 .background(TrackerColors.SurfaceInput)
                 .border(
@@ -701,7 +714,7 @@ private fun ReportDropdownField(
                     fieldShape
                 )
                 .pressClickable(pressedScale = 0.99f) { expanded = !expanded }
-                .padding(horizontal = 14.dp),
+                .padding(horizontal = 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
@@ -804,10 +817,11 @@ private fun ReportLoadButton(
 ) {
     Box(
         modifier = modifier
-            .height(46.dp)
+            .heightIn(min = 46.dp)
             .clip(RoundedCornerShape(lookSpecOf(LocalAppLook.current).insetRadius))
             .background(if (enabled) TrackerColors.PrimaryWhite else TrackerColors.SurfaceElevated)
-            .pressClickable(enabled = enabled) { onClick() },
+            .pressClickable(enabled = enabled) { onClick() }
+            .padding(horizontal = 12.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(
