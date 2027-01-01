@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -35,16 +34,15 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
-import kotlin.math.roundToInt
 
 /**
  * "Attendance as per data" projection: for today and each of the next N−1 days, what the
@@ -750,9 +748,11 @@ fun ProjectionCard(
                             fontSize = 9.sp,
                             fontWeight = FontWeight.Bold,
                             fontFamily = FontFamily.Monospace,
-                            letterSpacing = 0.8.sp,
+                            letterSpacing = 0.6.sp,
                             textAlign = TextAlign.Center,
-                            modifier = Modifier.width(44.dp)
+                            maxLines = 1,
+                            softWrap = false,
+                            modifier = Modifier.weight(0.75f)
                         )
                     }
 
@@ -967,7 +967,7 @@ private fun ProjectionLine(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .offset { IntOffset(animatedOffset.roundToInt(), 0) }
+                .graphicsLayer { translationX = animatedOffset }
                 .clip(rowShape)
                 // Opaque base first: the reveal behind this row must never show
                 // through, whether or not this row paints a tint of its own.
@@ -1077,7 +1077,7 @@ private fun ProjectionLine(
 
                 // Buffer Badge / Bunk Badge / Off-Day Badge
                 Box(
-                    modifier = Modifier.width(44.dp),
+                    modifier = Modifier.weight(0.75f),
                     contentAlignment = Alignment.Center
                 ) {
                     when {
