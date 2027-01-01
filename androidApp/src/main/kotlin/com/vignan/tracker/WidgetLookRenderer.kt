@@ -259,8 +259,8 @@ internal object WidgetLookRenderer {
         }
         val statusBorder = withAlpha(statusColor, if (p.isLight) 0.42f else 0.48f)
         val rarity = when (state) {
-            DisplayState.SAFE -> "SSR"
-            DisplayState.BORDER -> "SR"
+            DisplayState.SAFE -> "SAFE"
+            DisplayState.BORDER -> "BORDER"
             DisplayState.DANGER -> "RISK"
             DisplayState.SYNCING -> "SYNC"
         }
@@ -1049,7 +1049,7 @@ internal object WidgetLookRenderer {
     }
 
     // =========================================================================
-    // 6. HOLO CARD — Brushed Titanium Foil (gradient rim + soft glare + SSR)
+    // 6. HOLO CARD — Brushed Titanium Foil (gradient rim + soft glare + status)
     // =========================================================================
 
     private fun drawHolo(
