@@ -370,6 +370,20 @@ private fun RegisterParsedView(
     onClearFilters: () -> Unit
 ) {
     val allDays = remember(register) { registerByDate(register) }
+    val yearByDate = remember(register) {
+        val today = java.util.Calendar.getInstance()
+        val inferred = inferDateYears(
+            dates = register.datesTracked,
+            todayYear = today.get(java.util.Calendar.YEAR),
+            todayMonth = today.get(java.util.Calendar.MONTH) + 1,
+            todayDay = today.get(java.util.Calendar.DAY_OF_MONTH)
+        )
+        buildMap {
+            register.datesTracked.forEachIndexed { index, date ->
+                inferred[index]?.let { put(date, it) }
+            }
+        }
+    }
     val monthOptions = remember(allDays) {
         allDays.mapNotNull { (date, _) -> dateMonthKey(date) }
             .distinct()
@@ -383,13 +397,13 @@ private fun RegisterParsedView(
     val hasActiveFilter = normalizedQuery.isNotEmpty() || absentOnly ||
         selectedSubject.isNotEmpty() || selectedMonth.isNotEmpty()
 
-    val filteredDays = remember(allDays, normalizedQuery, absentOnly, selectedSubject, selectedMonth) {
+    val filteredDays = remember(allDays, yearByDate, normalizedQuery, absentOnly, selectedSubject, selectedMonth) {
         allDays.mapNotNull { (date, entries) ->
             if (selectedMonth.isNotEmpty() && dateMonthKey(date) != selectedMonth) return@mapNotNull null
 
             val dateMatches = normalizedQuery.isNotEmpty() &&
                 (date.lowercase().contains(normalizedQuery) ||
-                    weekdayLabel(date).lowercase().contains(normalizedQuery))
+                    weekdayLabel(date, yearByDate[date]).lowercase().contains(normalizedQuery))
 
             val matchingEntries = entries.filter { entry ->
                 val subjectMatch = selectedSubject.isEmpty() || entry.subject == selectedSubject
@@ -440,6 +454,7 @@ private fun RegisterParsedView(
             itemsIndexed(filteredDays, key = { _, day -> day.first }) { index, (date, entries) ->
                 RegisterDayCard(
                     date = date,
+                    weekday = weekdayLabel(date, yearByDate[date]),
                     entries = entries,
                     modifier = Modifier.staggeredAppear(index)
                 )
@@ -684,6 +699,7 @@ private fun RegisterFilterEmptyCard(onClearFilters: () -> Unit) {
 @Composable
 private fun RegisterDayCard(
     date: String,
+    weekday: String,
     entries: List<DayEntry>,
     modifier: Modifier = Modifier
 ) {
@@ -693,7 +709,7 @@ private fun RegisterDayCard(
     val look = LocalAppLook.current
 
     LookStyledPanel(
-        title = "$date  ·  ${weekdayLabel(date)}",
+        title = if (weekday.isNotEmpty()) "$date  ·  $weekday" else date,
         trailing = {
             Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 if (present > 0) CountPill(text = "$present P", color = TrackerColors.SafeEmerald, onInverted = look == ProfileStyle.LANYARD)
@@ -934,18 +950,68 @@ private fun shortMonthLabel(mm: String): String = when (mm) {
     else -> mm
 }
 
-/** "05/08" → "WED"; blank when the header is not a bare DD/MM date. */
-private fun weekdayLabel(date: String): String {
+/** Parses a bare "DD/MM" string into (day, month), or null when malformed/out of range. */
+private fun parseDayMonth(date: String): Pair<Int, Int>? {
     val parts = date.trim().split("/")
-    if (parts.size < 2) return ""
-    val dd = parts[0].toIntOrNull() ?: return ""
-    val mm = parts[1].toIntOrNull() ?: return ""
-    if (dd !in 1..31 || mm !in 1..12) return ""
-    val cal = java.util.Calendar.getInstance().apply {
-        set(java.util.Calendar.MONTH, mm - 1)
-        set(java.util.Calendar.DAY_OF_MONTH, dd)
+    if (parts.size < 2) return null
+    val dd = parts[0].trim().toIntOrNull() ?: return null
+    val mm = parts[1].trim().toIntOrNull() ?: return null
+    if (dd !in 1..31 || mm !in 1..12) return null
+    return dd to mm
+}
+
+/**
+ * Infers a calendar year for each bare `DD/MM` entry in [dates] (oldest → newest).
+ * Walks backwards from the newest entry, anchoring it at or before the reference
+ * date and decrementing the year whenever month/day wraps backwards past Jan 1.
+ */
+internal fun inferDateYears(
+    dates: List<String>,
+    todayYear: Int,
+    todayMonth: Int,
+    todayDay: Int
+): List<Int?> {
+    val result = MutableList<Int?>(dates.size) { null }
+    var currentYear = todayYear
+    var prevMm = todayMonth
+    var prevDd = todayDay
+    for (i in dates.indices.reversed()) {
+        val (dd, mm) = parseDayMonth(dates[i]) ?: continue
+        if (mm > prevMm || (mm == prevMm && dd > prevDd)) {
+            currentYear -= 1
+        }
+        result[i] = currentYear
+        prevMm = mm
+        prevDd = dd
     }
-    return when (cal.get(java.util.Calendar.DAY_OF_WEEK)) {
+    return result
+}
+
+/** "05/08" → "WED" using [year] (or inferred relative to [nowMs]); blank when invalid. */
+internal fun weekdayLabel(
+    date: String,
+    year: Int? = null,
+    nowMs: Long = System.currentTimeMillis()
+): String {
+    val (dd, mm) = parseDayMonth(date) ?: return ""
+    val resolvedYear = year ?: run {
+        val today = java.util.Calendar.getInstance().apply { timeInMillis = nowMs }
+        val ty = today.get(java.util.Calendar.YEAR)
+        val tm = today.get(java.util.Calendar.MONTH) + 1
+        val td = today.get(java.util.Calendar.DAY_OF_MONTH)
+        if (mm > tm || (mm == tm && dd > td)) ty - 1 else ty
+    }
+    val cal = java.util.Calendar.getInstance().apply {
+        timeInMillis = nowMs
+        isLenient = false
+        set(resolvedYear, mm - 1, dd)
+        set(java.util.Calendar.HOUR_OF_DAY, 0)
+        set(java.util.Calendar.MINUTE, 0)
+        set(java.util.Calendar.SECOND, 0)
+        set(java.util.Calendar.MILLISECOND, 0)
+    }
+    val dayOfWeek = runCatching { cal.get(java.util.Calendar.DAY_OF_WEEK) }.getOrNull() ?: return ""
+    return when (dayOfWeek) {
         java.util.Calendar.SUNDAY -> "SUN"
         java.util.Calendar.MONDAY -> "MON"
         java.util.Calendar.TUESDAY -> "TUE"
