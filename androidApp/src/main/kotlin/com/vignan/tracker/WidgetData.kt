@@ -140,14 +140,21 @@ internal fun parseLooseDate(
         val dd = cleaned.substring(0, 2).toIntOrNull()
         val mm = cleaned.substring(3, 5).toIntOrNull()
         if (dd != null && mm != null && dd in 1..31 && mm in 1..12) {
-            val cal = java.util.Calendar.getInstance().apply { timeInMillis = nowMs }
-            cal.set(java.util.Calendar.MONTH, mm - 1)
-            cal.set(java.util.Calendar.DAY_OF_MONTH, dd)
-            cal.set(java.util.Calendar.HOUR_OF_DAY, 0)
-            cal.set(java.util.Calendar.MINUTE, 0)
-            cal.set(java.util.Calendar.SECOND, 0)
-            cal.set(java.util.Calendar.MILLISECOND, 0)
-            return cal.timeInMillis
+            val today = java.util.Calendar.getInstance().apply { timeInMillis = nowMs }
+            val ty = today.get(java.util.Calendar.YEAR)
+            val tm = today.get(java.util.Calendar.MONTH) + 1
+            val td = today.get(java.util.Calendar.DAY_OF_MONTH)
+            val year = if (mm > tm || (mm == tm && dd > td)) ty - 1 else ty
+            val cal = java.util.Calendar.getInstance().apply {
+                timeInMillis = nowMs
+                isLenient = false
+                set(year, mm - 1, dd)
+                set(java.util.Calendar.HOUR_OF_DAY, 0)
+                set(java.util.Calendar.MINUTE, 0)
+                set(java.util.Calendar.SECOND, 0)
+                set(java.util.Calendar.MILLISECOND, 0)
+            }
+            return runCatching { cal.timeInMillis }.getOrNull()
         }
     }
     val patterns = listOf(
